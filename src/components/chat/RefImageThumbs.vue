@@ -1,21 +1,29 @@
 <script setup lang="ts">
 /**
- * 参考图缩略图组：记录卡片内展示 + 输入区复用。
+ * 参考图缩略图组：按图片真实比例显示完整内容、可点击全屏预览、可移除。
  * 文件缺失时显示占位并允许移除（仅 removable 模式）。
  */
+import { ref } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { CircleClose, Picture } from "@element-plus/icons-vue";
+import { Close, Picture } from "@element-plus/icons-vue";
 
 const props = withDefaults(
   defineProps<{
     paths: string[];
     removable?: boolean;
+    /** 缩略图高度（宽度按图片真实比例自适应） */
     size?: number;
   }>(),
   { removable: false, size: 40 }
 );
 
 const emit = defineEmits<{ (e: "remove", path: string): void }>();
+
+/** 全屏预览的参考图路径 */
+const previewPath = ref<string | null>(null);
+
+/** 各图片真实宽高比（加载后获取） */
+const ratios = ref<Record<string, number>>({});
 
 function src(path: string): string {
   return convertFileSrc(path);
@@ -25,9 +33,24 @@ function fileName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
 }
 
+function onLoad(e: Event, path: string): void {
+  const el = e.target as HTMLImageElement;
+  if (el.naturalWidth && el.naturalHeight) {
+    ratios.value[path] = el.naturalWidth / el.naturalHeight;
+  }
+}
+
 function onError(e: Event): void {
   const el = e.target as HTMLImageElement;
   el.style.display = "none";
+}
+
+/** 高度固定，宽度按真实比例自适应 → 完整显示图片不裁剪 */
+function thumbStyle(path: string): Record<string, string> {
+  const h = props.size;
+  const r = ratios.value[path] ?? 1;
+  const w = Math.max(24, Math.round(h * r));
+  return { width: w + "px", height: h + "px" };
 }
 </script>
 
@@ -36,26 +59,72 @@ function onError(e: Event): void {
     <div
       v-for="p in props.paths"
       :key="p"
-      class="relative rounded-md overflow-hidden border border-gray-200 bg-gray-100 group shrink-0"
-      :style="{ width: props.size + 'px', height: props.size + 'px' }"
+      class="relative rounded-md overflow-hidden border border-gray-200 bg-gray-100 group shrink-0 cursor-zoom-in"
+      :style="thumbStyle(p)"
       :title="fileName(p)"
+      @click="previewPath = p"
     >
       <img
         :src="src(p)"
         class="w-full h-full object-cover"
         loading="lazy"
+        @load="onLoad($event, p)"
         @error="onError"
       />
       <div class="absolute inset-0 hidden items-center justify-center text-gray-300 -z-10">
         <el-icon :size="16"><Picture /></el-icon>
       </div>
+      <!-- 删除按钮：容器内部右上角，放大尺寸 -->
       <button
         v-if="props.removable"
-        class="absolute -top-1 -right-1 text-gray-500 hover:text-red-500 bg-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+        class="del-btn absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity"
+        title="移除参考图"
         @click.stop="emit('remove', p)"
       >
-        <el-icon :size="14"><CircleClose /></el-icon>
+        <el-icon :size="13"><Close /></el-icon>
       </button>
     </div>
+
+    <!-- 全屏预览 -->
+    <Teleport to="body">
+      <div
+        v-if="previewPath"
+        class="fixed inset-0 z-[9999] bg-black/85 flex items-center justify-center cursor-zoom-out"
+        @click="previewPath = null"
+      >
+        <img
+          :src="src(previewPath)"
+          class="max-w-[92vw] max-h-[92vh] object-contain rounded shadow-2xl cursor-default"
+          :title="fileName(previewPath)"
+          @click.stop
+        />
+        <button
+          class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors"
+          title="关闭"
+          @click="previewPath = null"
+        >
+          <el-icon :size="18"><Close /></el-icon>
+        </button>
+      </div>
+    </Teleport>
   </div>
 </template>
+
+<style scoped>
+.del-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #4b5563;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: color 0.15s, background 0.15s;
+}
+.del-btn:hover {
+  color: #ef4444;
+  background: #ffffff;
+}
+</style>
