@@ -106,11 +106,18 @@ fn require_config(state: &AppState) -> Result<(String, String), AppError> {
 /// 从当前设置构造 API 覆盖配置（endpoint + 模型 ID）
 fn current_overrides(state: &AppState) -> ApiOverrides {
     let s = state.settings.get();
-    ApiOverrides {
+    let ov = ApiOverrides {
         endpoint: Some(s.api_endpoint),
         model_pro: Some(s.model_pro),
         model_lite: Some(s.model_lite),
-    }
+    };
+    log::info!(
+        "[config] endpoint={} model_pro={} model_lite={}",
+        ov.endpoint(),
+        ov.model_name(crate::models::ModelId::Pro),
+        ov.model_name(crate::models::ModelId::Lite),
+    );
+    ov
 }
 
 /// 构造占位记录（status=generating）

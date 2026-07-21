@@ -91,7 +91,7 @@ pub fn build_request(
         None
     };
 
-    Ok(ArkImageRequest {
+    let req = ArkImageRequest {
         model: overrides.model_name(params.model),
         prompt: params.prompt.clone(),
         image,
@@ -103,7 +103,29 @@ pub fn build_request(
         stream: if stream { Some(true) } else { None },
         tools,
         output_format: Some(params.output_format.as_str().to_string()),
-    })
+    };
+    log::info!(
+        "[ark] 请求摘要: model={} size={:?} stream={} refs={} sequential={:?} max_images={:?} web_search={} output_format={:?} | prompt={}",
+        req.model,
+        req.size,
+        stream,
+        req.image.as_ref().map(|v| v.len()).unwrap_or(0),
+        req.sequential_image_generation,
+        req.sequential_image_generation_options.as_ref().map(|o| o.max_images),
+        req.tools.is_some(),
+        req.output_format,
+        truncate(&req.prompt, 120),
+    );
+    Ok(req)
+}
+
+/// 日志用：截断长文本
+fn truncate(s: &str, max_chars: usize) -> String {
+    if s.chars().count() <= max_chars {
+        s.to_string()
+    } else {
+        format!("{}…", s.chars().take(max_chars).collect::<String>())
+    }
 }
 
 /// 本地图片文件 → data URI
@@ -131,8 +153,11 @@ pub async fn generate(
     overrides: &ApiOverrides,
 ) -> Result<Vec<ArkImageData>, AppError> {
     let body = build_request(params, false, overrides)?;
+    let endpoint = overrides.endpoint();
+    log::info!("[ark] POST {} (非流式)", endpoint);
+    let started = std::time::Instant::now();
     let resp = client
-        .post(overrides.endpoint())
+        .post(&endpoint)
         .bearer_auth(api_key)
         .json(&body)
         .timeout(Duration::from_secs(300))
@@ -141,16 +166,20 @@ pub async fn generate(
         .map_err(AppError::from)?;
 
     let status = resp.status().as_u16();
+    log::info!("[ark] 响应: status={} 耗时={:?}", status, started.elapsed());
     if !resp.status().is_success() {
         let text = resp.text().await.unwrap_or_default();
         let (code, message) = extract_error(&text);
+        log::warn!("[ark] 错误响应: status={} code={} message={}", status, code, truncate(&message, 300));
         return Err(map_api_error(status, &code, &message));
     }
 
     let parsed: ArkImageResponse = resp.json().await.map_err(AppError::from)?;
     if let Some(err) = parsed.error {
+        log::warn!("[ark] 业务错误: code={} message={}", err.code, truncate(&err.message, 300));
         return Err(map_api_error(status, &err.code, &err.message));
     }
+    log::info!("[ark] 返回图片数: {}", parsed.data.len());
     Ok(parsed.data)
 }
 
@@ -176,8 +205,11 @@ where
     F: FnMut(ArkStreamEvent) + Send,
 {
     let body = build_request(params, true, overrides)?;
+    let endpoint = overrides.endpoint();
+    log::info!("[ark] POST {} (流式 SSE)", endpoint);
+    let started = std::time::Instant::now();
     let resp = client
-        .post(overrides.endpoint())
+        .post(&endpoint)
         .bearer_auth(api_key)
         .json(&body)
         .timeout(Duration::from_secs(600))
@@ -186,9 +218,11 @@ where
         .map_err(AppError::from)?;
 
     let status = resp.status().as_u16();
+    log::info!("[ark] SSE 连接建立: status={} 耗时={:?}", status, started.elapsed());
     if !resp.status().is_success() {
         let text = resp.text().await.unwrap_or_default();
         let (code, message) = extract_error(&text);
+        log::warn!("[ark] 错误响应: status={} code={} message={}", status, code, truncate(&message, 300));
         return Err(map_api_error(status, &code, &message));
     }
 
@@ -238,6 +272,11 @@ fn dispatch_sse<F: FnMut(ArkStreamEvent) + Send>(evt: SseEvent, on_event: &mut F
     match evt.event_type.as_str() {
         SSE_PARTIAL_SUCCEEDED => {
             if let Some(url) = evt.url {
+                log::info!(
+                    "[ark] SSE 图片就绪: index={} size={:?}",
+                    evt.image_index.unwrap_or(0),
+                    evt.size
+                );
                 on_event(ArkStreamEvent::PartialSucceeded {
                     index: evt.image_index.unwrap_or(0),
                     url,
@@ -247,6 +286,12 @@ fn dispatch_sse<F: FnMut(ArkStreamEvent) + Send>(evt: SseEvent, on_event: &mut F
         }
         SSE_PARTIAL_FAILED => {
             let err = evt.error.unwrap_or_default();
+            log::warn!(
+                "[ark] SSE 单图失败: index={} code={} message={}",
+                evt.image_index.unwrap_or(0),
+                err.code,
+                truncate(&err.message, 300)
+            );
             on_event(ArkStreamEvent::PartialFailed {
                 index: evt.image_index.unwrap_or(0),
                 code: err.code,
@@ -279,15 +324,18 @@ pub async fn validate_api_key(
     api_key: &str,
     overrides: &ApiOverrides,
 ) -> Result<bool, AppError> {
+    let model = overrides.model_name(ModelId::Lite);
+    let endpoint = overrides.endpoint();
+    log::info!("[ark] 校验 API Key: POST {} model={}", endpoint, model);
     let body = serde_json::json!({
-        "model": overrides.model_name(ModelId::Lite),
+        "model": model,
         "prompt": "test",
         "size": "2K",
         "response_format": "url",
         "watermark": false
     });
     let resp = client
-        .post(overrides.endpoint())
+        .post(&endpoint)
         .bearer_auth(api_key)
         .json(&body)
         .timeout(Duration::from_secs(30))
@@ -295,6 +343,7 @@ pub async fn validate_api_key(
         .await
         .map_err(AppError::from)?;
     let status = resp.status().as_u16();
+    log::info!("[ark] 校验响应: status={}", status);
     match status {
         200..=299 => Ok(true),
         401 | 403 => Ok(false),
@@ -302,6 +351,7 @@ pub async fn validate_api_key(
             // 其他错误（限流/参数等）不代表 Key 无效，按网络/上游错误透出
             let text = resp.text().await.unwrap_or_default();
             let (code, message) = extract_error(&text);
+            log::warn!("[ark] 校验异常: status={} code={} message={}", status, code, truncate(&message, 300));
             Err(map_api_error(status, &code, &message))
         }
     }
