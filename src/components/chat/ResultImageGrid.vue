@@ -102,7 +102,7 @@ function aspectStyle(img: ResultImage): Record<string, string> {
       </template>
     </div>
 
-    <!-- 流式追加占位（生成中且可能还有更多图） -->
+    <!-- 流式追加占位（生成中且可能还有更多图）
     <div
       v-if="generating"
       class="relative h-48 w-32 rounded-lg border border-dashed border-gray-300 bg-gray-50 flex flex-col items-center justify-center text-gray-400 gap-2 shrink-0"
@@ -110,6 +110,7 @@ function aspectStyle(img: ResultImage): Record<string, string> {
       <el-icon class="is-loading" :size="18"><Picture /></el-icon>
       <span class="text-xs">生成中…</span>
     </div>
+    -->
   </div>
 </template>
 
