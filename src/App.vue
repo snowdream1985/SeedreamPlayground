@@ -85,6 +85,19 @@ function onNewSession(): void {
   promptComposerRef.value?.scrollIntoView();
 }
 
+/** 新建会话发送后，自动切换到该会话查看生成状态 */
+function onSent(requestId: string): void {
+  if (isNewSessionMode.value) {
+    // 新建会话模式下发送，切换到该会话
+    const rec = records.records.find((r) => records.requestIdOf(r.id) === requestId);
+    if (rec) {
+      selectedSessionId.value = rec.id;
+      isNewSessionMode.value = false;
+      ui.switchSession(rec.id);
+    }
+  }
+}
+
 async function onRegenerate(record: GenerationRecord): Promise<void> {
   if (!settings.hasApiKey || !settings.saveDir) {
     ElMessage.warning("请先在设置页完成 API Key 与保存目录配置");
@@ -129,7 +142,7 @@ async function onRegenerate(record: GenerationRecord): Promise<void> {
             @regenerate="onRegenerate"
             @pick-example="onPickExample"
           />
-          <PromptComposer ref="promptComposerRef" />
+          <PromptComposer ref="promptComposerRef" @sent="onSent" />
           <StatusBar />
         </div>
       </div>

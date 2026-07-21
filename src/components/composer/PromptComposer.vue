@@ -15,7 +15,7 @@ import RefImageUploader from "./RefImageUploader.vue";
 import SendButton from "./SendButton.vue";
 import type { GenerateParams, SequentialMode } from "@/types/models";
 
-const emit = defineEmits<{ (e: "sent"): void }>();
+const emit = defineEmits<{ (e: "sent", requestId: string): void }>();
 
 /** 暴露滚动方法供父组件调用 */
 const composerRef = ref<HTMLElement | null>(null);
@@ -89,7 +89,7 @@ async function send(): Promise<void> {
         ? await tauri.generateStream(params)
         : await tauri.generate(params);
     activeRequestId.value = rid;
-    emit("sent");
+    emit("sent", rid);
     // 清空输入（保留参数）
     ui.draft.prompt = "";
     ui.draftRefImages = [];
