@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial,
+    sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #1f2329;
+  background-color: #f5f6f8;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+/* 细滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #d4d6da;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #b8bcc2;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Element Plus 主题微调：主色与圆角 */
+.el-button--primary {
+  --el-button-bg-color: #3b63f6;
+  --el-button-border-color: #3b63f6;
+  --el-button-hover-bg-color: #608afa;
+  --el-button-hover-border-color: #608afa;
+  --el-button-active-bg-color: #2545eb;
+  --el-button-active-border-color: #2545eb;
+}
+
+.el-drawer__header {
+  margin-bottom: 12px;
+  font-weight: 600;
+  color: #1f2329;
+}
+
+.el-popper.is-light {
+  border-radius: 10px;
+}

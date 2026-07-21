@@ -1,0 +1,156 @@
+<script setup lang="ts">
+/**
+ * 底部输入区容器：文本框、图片按钮、发送、参数胶囊条。
+ */
+import { computed, ref, watch } from "vue";
+import { ElMessage } from "element-plus";
+import { useUiStore } from "@/stores/ui";
+import { useRecordsStore } from "@/stores/records";
+import { useSettingsStore } from "@/stores/settings";
+import { validateGenerateParams } from "@/services/validation";
+import { buildFinalPrompt } from "@/constants/prompts";
+import * as tauri from "@/services/tauri";
+import ParamCapsules from "./ParamCapsules.vue";
+import RefImageUploader from "./RefImageUploader.vue";
+import SendButton from "./SendButton.vue";
+import type { GenerateParams, SequentialMode } from "@/types/models";
+
+const emit = defineEmits<{ (e: "sent"): void }>();
+
+const ui = useUiStore();
+const records = useRecordsStore();
+const settings = useSettingsStore();
+
+const prompt = computed({
+  get: () => ui.draft.prompt,
+  set: (v: string) => (ui.draft.prompt = v),
+});
+
+/** 本输入区是否正在生成（一次只允许一个任务） */
+const generating = ref(false);
+const activeRequestId = ref<string | null>(null);
+
+const canSend = computed(
+  () => prompt.value.trim().length > 0 && !generating.value
+);
+
+/** 提交生成（含故事书/连环画前缀归一） */
+async function send(): Promise<void> {
+  if (!canSend.value) return;
+
+  if (!settings.hasApiKey) {
+    ElMessage.warning("请先在设置页填写 API Key");
+    ui.openSettings();
+    return;
+  }
+  if (!settings.saveDir) {
+    ElMessage.warning("请先在设置页选择图片保存目录");
+    ui.openSettings();
+    return;
+  }
+
+  const d = ui.draft;
+  const mode: SequentialMode = d.sequentialMode;
+  const params: GenerateParams = {
+    ...d,
+    prompt: buildFinalPrompt(mode, d.prompt),
+    refImages: [...ui.draftRefImages],
+    // storybook/comic 归一为 auto（前缀已拼入 prompt）
+    sequentialMode: mode === "storybook" || mode === "comic" ? "auto" : mode,
+    // pro 固定单图
+    maxImages: ui.caps.supportsSequential && mode !== "off" ? d.maxImages : 1,
+  };
+
+  const check = validateGenerateParams({
+    ...params,
+    prompt: d.prompt, // 校验用原始提示词（非空判断一致）
+  });
+  if (!check.valid) {
+    ElMessage.warning(check.message);
+    return;
+  }
+
+  generating.value = true;
+  try {
+    const rid =
+      params.stream && ui.caps.supportsStream
+        ? await tauri.generateStream(params)
+        : await tauri.generate(params);
+    activeRequestId.value = rid;
+    emit("sent");
+    // 清空输入（保留参数）
+    ui.draft.prompt = "";
+    ui.draftRefImages = [];
+  } catch (e) {
+    ElMessage.error(`发起生成失败：${String(e)}`);
+    generating.value = false;
+    activeRequestId.value = null;
+  }
+}
+
+/** 监听 records 中该请求完成/失败/取消，复位发送按钮 */
+watch(
+  () => records.records,
+  (list) => {
+    if (!generating.value || !activeRequestId.value) return;
+    const rec = list.find((r) => r.id === activeRequestId.value);
+    if (rec && rec.status !== "generating") {
+      generating.value = false;
+      activeRequestId.value = null;
+    }
+  },
+  { deep: false }
+);
+
+async function cancel(): Promise<void> {
+  if (!activeRequestId.value) return;
+  try {
+    await tauri.cancelGenerate(activeRequestId.value);
+  } catch (e) {
+    ElMessage.error(`取消失败：${String(e)}`);
+  }
+}
+
+function onKeydown(e: KeyboardEvent): void {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    void send();
+  }
+}
+</script>
+
+<template>
+  <div class="shrink-0 bg-white border-t border-gray-200 px-4 pt-3 pb-2">
+    <div class="max-w-4xl mx-auto">
+      <div class="flex items-end gap-3">
+        <!-- 参考图 -->
+        <RefImageUploader />
+
+        <!-- 文本框 -->
+        <div class="flex-1">
+          <el-input
+            v-model="prompt"
+            type="textarea"
+            :autosize="{ minRows: 1, maxRows: 6 }"
+            placeholder="结合图片，输入创意描述"
+            resize="none"
+            @keydown="onKeydown"
+          />
+        </div>
+
+        <!-- 发送/取消 -->
+        <SendButton
+          :generating="generating"
+          :disabled="!canSend"
+          @send="send"
+          @cancel="cancel"
+        />
+      </div>
+
+      <!-- 参数胶囊条 -->
+      <div class="mt-2">
+        <ParamCapsules />
+      </div>
+    </div>
+  </div>
+</template>

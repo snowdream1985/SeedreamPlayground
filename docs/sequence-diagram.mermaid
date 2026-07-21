@@ -1,0 +1,31 @@
+%% 非流式与流式生成链路时序图（对应 Architecture.md §4.1 / §4.2）
+sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant C as PromptComposer
+    participant RS as RecordsStore
+    participant TS as TauriService
+    participant CMD as commands.rs
+    participant API as ark_api.rs
+    participant DL as downloader.rs
+    participant H as history.rs
+    participant ARK as 方舟 API
+
+    U->>C: 输入提示词 + 参数 + 点击发送
+    C->>C: validation.ts 即时校验（尺寸/比例/参考图）
+    C->>RS: dispatch generate(params)
+    RS->>TS: generate(params)
+    TS->>CMD: invoke("generate", params)
+    CMD->>CMD: 生成 request_id，构造占位 Record
+    CMD->>H: upsert(占位 Record, status=generating)
+    CMD-->>U: emit generation://started
+    CMD->>API: generate(params) [异步 tokio task]
+    API->>ARK: POST /images/generations (stream=false)
+    ARK-->>API: 200 { data: [{url}, ...] }
+    API->>DL: 逐张 download(url, saveDir/YYYYMMDD/)
+    DL-->>CMD: localPath / 重试3次后 failed
+    CMD-->>U: emit generation://image_ready (每张)
+    CMD->>H: upsert(更新 results + elapsedMs, status=done)
+    CMD-->>U: emit generation://completed (完整 Record)
+    U->>RS: EventService 监听 → 更新 records
+    RS-->>C: 响应式渲染结果图

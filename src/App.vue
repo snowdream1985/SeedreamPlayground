@@ -1,160 +1,115 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { invoke } from "@tauri-apps/api/core";
+/**
+ * 根布局：currentView 切换 Main / Settings；无 vue-router。
+ * 主界面三段式：顶栏 / 对话列表 / 底部输入区 + 页脚 + 参数抽屉 + 灯箱。
+ */
+import { onBeforeUnmount, onMounted } from "vue";
+import { ElMessage } from "element-plus";
+import TopBar from "@/components/layout/TopBar.vue";
+import StatusBar from "@/components/layout/StatusBar.vue";
+import RecordList from "@/components/chat/RecordList.vue";
+import PromptComposer from "@/components/composer/PromptComposer.vue";
+import ParamsDrawer from "@/components/params/ParamsDrawer.vue";
+import SettingsView from "@/components/settings/SettingsView.vue";
+import ImageLightbox from "@/components/lightbox/ImageLightbox.vue";
+import { useUiStore } from "@/stores/ui";
+import { useRecordsStore } from "@/stores/records";
+import { useSettingsStore } from "@/stores/settings";
+import { subscribeSettingsChanged } from "@/services/events";
+import { buildFinalPrompt, type ExampleItem } from "@/constants/prompts";
+import * as tauri from "@/services/tauri";
+import type { UnlistenFn } from "@tauri-apps/api/event";
+import type { GenerationRecord, ResultImage } from "@/types/models";
 
-const greetMsg = ref("");
-const name = ref("");
+const ui = useUiStore();
+const records = useRecordsStore();
+const settings = useSettingsStore();
 
-async function greet() {
-  // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-  greetMsg.value = await invoke("greet", { name: name.value });
+let unlistenSettings: UnlistenFn | null = null;
+
+onMounted(async () => {
+  await settings.load();
+  await records.refresh();
+  await records.initEvents();
+  unlistenSettings = await subscribeSettingsChanged((s) => settings.applyChanged(s));
+  // 未配置 API Key 时引导进入设置页
+  if (!settings.hasApiKey) {
+    ui.openSettings();
+    ElMessage.info("首次使用请先配置 API Key 与保存目录");
+  }
+});
+
+onBeforeUnmount(() => {
+  records.disposeEvents();
+  unlistenSettings?.();
+});
+
+// ===== 交互事件 =====
+
+function onPreview(record: GenerationRecord, image: ResultImage): void {
+  if (image.status !== "ok" || !image.localPath) return;
+  ui.openLightbox(record.id, image.id);
+}
+
+function onPickExample(ex: ExampleItem): void {
+  ui.switchModel(ex.model);
+  const d = ui.draft;
+  d.prompt = ex.prompt;
+  d.sequentialMode = ex.sequentialMode;
+  d.sizeTier = ex.sizeTier;
+  d.aspectRatio = ex.aspectRatio;
+  d.maxImages = ex.maxImages;
+  d.stream = ui.caps.supportsStream ? settings.settings.defaultStream : false;
+  d.explicitSize = null;
+  ElMessage.success("示例已回填到输入区");
+}
+
+/** 重新生成：相同参数再次请求（沿用原 finalPrompt 组装逻辑） */
+async function onRegenerate(record: GenerationRecord): Promise<void> {
+  if (!settings.hasApiKey || !settings.saveDir) {
+    ElMessage.warning("请先在设置页完成 API Key 与保存目录配置");
+    ui.openSettings();
+    return;
+  }
+  const p = record.params;
+  const params = {
+    ...p,
+    prompt: buildFinalPrompt(p.sequentialMode, record.prompt),
+    sequentialMode:
+      p.sequentialMode === "storybook" || p.sequentialMode === "comic"
+        ? ("auto" as const)
+        : p.sequentialMode,
+  };
+  try {
+    if (params.stream) await tauri.generateStream(params);
+    else await tauri.generate(params);
+  } catch (e) {
+    ElMessage.error(`发起生成失败：${String(e)}`);
+  }
 }
 </script>
 
 <template>
-  <main class="container">
-    <h1>Welcome to Tauri + Vue</h1>
+  <div class="h-full flex flex-col bg-gray-50">
+    <!-- 设置页 -->
+    <template v-if="ui.currentView === 'settings'">
+      <SettingsView />
+    </template>
 
-    <div class="row">
-      <a href="https://vite.dev" target="_blank">
-        <img src="/vite.svg" class="logo vite" alt="Vite logo" />
-      </a>
-      <a href="https://tauri.app" target="_blank">
-        <img src="/tauri.svg" class="logo tauri" alt="Tauri logo" />
-      </a>
-      <a href="https://vuejs.org/" target="_blank">
-        <img src="./assets/vue.svg" class="logo vue" alt="Vue logo" />
-      </a>
-    </div>
-    <p>Click on the Tauri, Vite, and Vue logos to learn more.</p>
+    <!-- 主界面 -->
+    <template v-else>
+      <TopBar />
+      <RecordList
+        @preview="onPreview"
+        @regenerate="onRegenerate"
+        @pick-example="onPickExample"
+      />
+      <PromptComposer />
+      <StatusBar />
+      <ParamsDrawer />
+    </template>
 
-    <form class="row" @submit.prevent="greet">
-      <input id="greet-input" v-model="name" placeholder="Enter a name..." />
-      <button type="submit">Greet</button>
-    </form>
-    <p>{{ greetMsg }}</p>
-  </main>
+    <!-- 灯箱（全局） -->
+    <ImageLightbox />
+  </div>
 </template>
-
-<style scoped>
-.logo.vite:hover {
-  filter: drop-shadow(0 0 2em #747bff);
-}
-
-.logo.vue:hover {
-  filter: drop-shadow(0 0 2em #249b73);
-}
-
-</style>
-<style>
-:root {
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
-
-  color: #0f0f0f;
-  background-color: #f6f6f6;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-}
-
-.container {
-  margin: 0;
-  padding-top: 10vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  text-align: center;
-}
-
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: 0.75s;
-}
-
-.logo.tauri:hover {
-  filter: drop-shadow(0 0 2em #24c8db);
-}
-
-.row {
-  display: flex;
-  justify-content: center;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-
-a:hover {
-  color: #535bf2;
-}
-
-h1 {
-  text-align: center;
-}
-
-input,
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  color: #0f0f0f;
-  background-color: #ffffff;
-  transition: border-color 0.25s;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
-}
-
-button {
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: #396cd8;
-}
-button:active {
-  border-color: #396cd8;
-  background-color: #e8e8e8;
-}
-
-input,
-button {
-  outline: none;
-}
-
-#greet-input {
-  margin-right: 5px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
-  }
-
-  a:hover {
-    color: #24c8db;
-  }
-
-  input,
-  button {
-    color: #ffffff;
-    background-color: #0f0f0f98;
-  }
-  button:active {
-    background-color: #0f0f0f69;
-  }
-}
-
-</style>

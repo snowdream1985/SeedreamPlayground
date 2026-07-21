@@ -1,0 +1,133 @@
+%% AssistantManager 核心数据模型与服务
+classDiagram
+    class ModelId {
+        <<enumeration>>
+        PRO
+        LITE
+    }
+    class ModelCaps {
+        +ModelId id
+        +string label
+        +SizeTier[] sizeTiers
+        +[number,number] pixelRange
+        +number maxRefImages
+        +boolean supportsSequential
+        +boolean supportsStream
+        +boolean supportsWebSearch
+    }
+    class GenerateParams {
+        +ModelId model
+        +string prompt
+        +string[] refImages
+        +SequentialMode sequentialMode
+        +SizeTier sizeTier
+        +ExplicitSize|null explicitSize
+        +AspectRatio aspectRatio
+        +number maxImages
+        +boolean stream
+        +boolean webSearch
+        +string outputFormat
+    }
+    class ResultImage {
+        +string id
+        +string|null url
+        +string|null localPath
+        +ImageStatus status
+        +boolean favorite
+        +number|null width
+        +number|null height
+        +string|null error
+    }
+    class GenerationRecord {
+        +string id
+        +number createdAt
+        +ModelId model
+        +string prompt
+        +string finalPrompt
+        +GenerateParams params
+        +string[] refImages
+        +ResultImage[] results
+        +number|null elapsedMs
+        +RecordStatus status
+        +AppError|null error
+    }
+    class AppSettings {
+        +boolean hasApiKey
+        +string|null saveDir
+        +boolean defaultStream
+        +string defaultFormat
+    }
+
+    class SettingsStore {
+        +AppSettings settings
+        +load()
+        +save(input)
+        +validateKey(key)
+    }
+    class RecordsStore {
+        +GenerationRecord[] records
+        +boolean onlyFavorites
+        +ModelId|null modelFilter
+        +loadMore()
+        +applyEvent(payload)
+        +toggleFavorite(recordId, imageId)
+        +remove(recordId)
+    }
+    class UiStore {
+        +'main'|'settings' currentView
+        +boolean drawerOpen
+        +GenerateParams draft
+        +string[] draftRefImages
+        +LightboxState|null lightbox
+    }
+
+    class TauriService {
+        <<service>>
+        +generate(params) Promise~string~
+        +generateStream(params) Promise~string~
+        +listRecords(offset, limit, filter)
+        +upsertRecord(record)
+        +toggleFavorite(...)
+        +downloadImage(recordId, imageId)
+    }
+    class EventService {
+        <<service>>
+        +subscribe(requestId, handlers)
+        +unsubscribe(requestId)
+    }
+
+    class ArkApiClient {
+        <<rust>>
+        +generate(params) Result~ArkResponse~
+        +generateStream(params, onEvent) Result~()~
+    }
+    class HistoryRepo {
+        <<rust>>
+        +load() Vec~GenerationRecord~
+        +upsert(record)
+        +delete(id)
+        +toggleFavorite(...)
+    }
+    class SettingsRepo {
+        <<rust>>
+        +load() Settings
+        +save(settings)
+    }
+    class Downloader {
+        <<rust>>
+        +download(url, saveDir, format) Result~LocalImage~
+    }
+
+    ModelCaps --> ModelId
+    GenerateParams --> ModelId
+    GenerationRecord --> GenerateParams
+    GenerationRecord --> ResultImage
+    SettingsStore --> TauriService
+    RecordsStore --> TauriService
+    RecordsStore --> EventService
+    UiStore --> TauriService
+    TauriService ..> ArkApiClient : invoke
+    TauriService ..> HistoryRepo : invoke
+    TauriService ..> SettingsRepo : invoke
+    EventService ..> ArkApiClient : emit/listen
+    ArkApiClient --> Downloader : on URL ready

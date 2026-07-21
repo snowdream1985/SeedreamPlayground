@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "assistantmanager",
+  "productName": "AssistantManager",
   "version": "0.1.0",
   "identifier": "com.wmgang.assistantmanager",
   "build": {
@@ -12,13 +12,20 @@
   "app": {
     "windows": [
       {
-        "title": "assistantmanager",
-        "width": 800,
-        "height": 600
+        "title": "AssistantManager - AI 图像创作台",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 960,
+        "minHeight": 640,
+        "resizable": true
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["**"]
+      }
     }
   },
   "bundle": {

@@ -1,0 +1,106 @@
+<script setup lang="ts">
+/**
+ * 顶栏：Logo、模型切换、模型参数按钮、收藏过滤、模型/日期筛选、设置入口。
+ */
+import { computed } from "vue";
+import { Setting } from "@element-plus/icons-vue";
+import { MODEL_CAPS } from "@/constants/models";
+import { useRecordsStore } from "@/stores/records";
+import { useUiStore } from "@/stores/ui";
+import type { ModelId } from "@/types/models";
+
+const ui = useUiStore();
+const records = useRecordsStore();
+
+const modelOptions = computed(() =>
+  Object.values(MODEL_CAPS).map((c) => ({ value: c.id, label: c.label }))
+);
+
+function onModelChange(val: ModelId): void {
+  ui.switchModel(val);
+}
+
+function onFilterChange(): void {
+  void records.refresh();
+}
+
+const dateValue = computed({
+  get: () => records.dateFilter,
+  set: (v: string | null) => {
+    records.dateFilter = v;
+    onFilterChange();
+  },
+});
+</script>
+
+<template>
+  <header class="flex items-center gap-3 px-4 h-14 bg-white border-b border-gray-200 shrink-0">
+    <!-- Logo -->
+    <div class="flex items-center gap-2 font-semibold text-base text-gray-800 select-none">
+      <span class="inline-block w-6 h-6 rounded-md bg-gradient-to-br from-brand-400 to-brand-700"></span>
+      AssistantManager
+    </div>
+
+    <!-- 模型切换 -->
+    <el-select
+      :model-value="ui.currentModel"
+      class="w-64 ml-2"
+      size="default"
+      @change="onModelChange"
+    >
+      <el-option
+        v-for="opt in modelOptions"
+        :key="opt.value"
+        :value="opt.value"
+        :label="opt.label"
+      />
+    </el-select>
+
+    <!-- 模型参数 -->
+    <el-button @click="ui.openDrawer()">
+      <el-icon class="mr-1"><Setting /></el-icon>
+      模型参数
+    </el-button>
+
+    <div class="flex-1"></div>
+
+    <!-- 仅看收藏 -->
+    <el-checkbox
+      v-model="records.onlyFavorites"
+      label="仅看收藏"
+      @change="onFilterChange"
+    />
+
+    <!-- 模型筛选 -->
+    <el-select
+      v-model="records.modelFilter"
+      class="w-44"
+      placeholder="图片模型-全部"
+      clearable
+      @change="onFilterChange"
+    >
+      <el-option label="图片模型-全部" :value="null" />
+      <el-option
+        v-for="opt in modelOptions"
+        :key="opt.value"
+        :value="opt.value"
+        :label="opt.label"
+      />
+    </el-select>
+
+    <!-- 日期筛选 -->
+    <el-date-picker
+      v-model="dateValue"
+      type="date"
+      placeholder="生成日期"
+      value-format="YYYY-MM-DD"
+      class="w-36"
+      clearable
+    />
+
+    <!-- 设置入口 -->
+    <el-button circle title="设置" @click="ui.openSettings()">
+      <el-icon><Setting /></el-icon>
+    </el-button>
+  </header>
+</template>
