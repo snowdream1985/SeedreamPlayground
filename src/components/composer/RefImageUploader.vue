@@ -1,15 +1,17 @@
 <script setup lang="ts">
 /**
- * 参考图选择/粘贴/拖拽上传、张数与大小校验、单张移除。
+ * 参考图选择/拖拽上传、张数与大小校验、单张移除。
  * 仅存本地绝对路径，不复制文件。
+ * 文件拖入通过 Tauri onDragDropEvent 提供真实路径（dragDropEnabled=false）。
  */
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { Picture } from "@element-plus/icons-vue";
-import { REF_IMAGE_EXTENSIONS, REF_IMAGE_MAX_BYTES } from "@/constants/models";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { REF_IMAGE_EXTENSIONS } from "@/constants/models";
 import { useUiStore } from "@/stores/ui";
 import { pickRefImages } from "@/services/tauri";
 import { canAddRefImages } from "@/services/validation";
-import { formatBytes } from "@/utils/format";
 import RefImageThumbs from "@/components/chat/RefImageThumbs.vue";
 
 const ui = useUiStore();
@@ -42,7 +44,6 @@ function addPaths(paths: string[]): void {
     return;
   }
 
-  // 大小校验（浏览器端只能检查拖拽进来的 File；路径模式由 API 侧兜底）
   const merged = [...ui.draftRefImages];
   for (const p of ok) {
     if (!merged.includes(p)) merged.push(p);
@@ -54,27 +55,32 @@ function onRemove(path: string): void {
   ui.draftRefImages = ui.draftRefImages.filter((p) => p !== path);
 }
 
-/** 拖拽入输入区（Tauri 环境下 dataTransfer.files 提供真实路径时可用） */
-function onDrop(e: DragEvent): void {
-  const files = Array.from(e.dataTransfer?.files ?? []);
-  if (!files.length) return;
-  const oversized = files.filter((f) => f.size > REF_IMAGE_MAX_BYTES);
-  if (oversized.length) {
-    ElMessage.warning(
-      `有 ${oversized.length} 张图片超过 ${formatBytes(REF_IMAGE_MAX_BYTES)} 大小限制，已忽略`
-    );
-  }
-  const paths = files
-    .filter((f) => f.size <= REF_IMAGE_MAX_BYTES)
-    .map((f) => (f as File & { path?: string }).path)
-    .filter((p): p is string => !!p);
-  if (paths.length) addPaths(paths);
-}
+/** 文件拖入（Tauri 拖放事件，payload.paths 为真实绝对路径） */
+let unlistenDrop: (() => void) | null = null;
+const dragHover = ref(false);
+
+onMounted(async () => {
+  unlistenDrop = await getCurrentWebview().onDragDropEvent((event) => {
+    const p = event.payload;
+    if (p.type === "over") {
+      dragHover.value = true;
+    } else if (p.type === "leave") {
+      dragHover.value = false;
+    } else if (p.type === "drop") {
+      dragHover.value = false;
+      addPaths(p.paths);
+    }
+  });
+});
+
+onBeforeUnmount(() => {
+  unlistenDrop?.();
+});
 </script>
 
 <template>
-  <div class="flex items-end gap-2" @drop.prevent="onDrop" @dragover.prevent>
-    <el-tooltip content="添加参考图（可多选）" placement="top" :show-after="300">
+  <div class="flex items-end gap-2" :class="{ 'drag-hover': dragHover }">
+    <el-tooltip content="添加参考图（可多选/可拖入）" placement="top" :show-after="300">
       <button class="add-btn" title="添加参考图" @click="onPick">
         <el-icon :size="28"><Picture /></el-icon>
       </button>
@@ -108,5 +114,10 @@ function onDrop(e: DragEvent): void {
   border-color: #0ea5e9;
   color: #0ea5e9;
   background: #f0f9ff;
+}
+.drag-hover .add-btn {
+  border-color: #0ea5e9;
+  color: #0ea5e9;
+  background: #e0f2fe;
 }
 </style>

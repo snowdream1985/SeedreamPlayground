@@ -50,11 +50,11 @@ function onError(e: Event): void {
   el.style.display = "none";
 }
 
-/** 高度固定，宽度按真实比例自适应 → 完整显示图片不裁剪 */
+/** 高度固定，宽度按真实比例自适应；超宽图限制宽度上限（2倍高），超出居中裁剪 */
 function thumbStyle(path: string): Record<string, string> {
   const h = props.size;
   const r = ratios.value[path] ?? 1;
-  const w = Math.max(24, Math.round(h * r));
+  const w = Math.max(24, Math.min(Math.round(h * r), h * 2));
   return { width: w + "px", height: h + "px" };
 }
 
