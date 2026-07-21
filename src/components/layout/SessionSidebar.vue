@@ -2,7 +2,7 @@
 /**
  * 左侧会话侧边栏：会话列表、新建、编辑标题、删除、选中过滤。
  */
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus, Edit, Delete, ChatDotRound } from "@element-plus/icons-vue";
 import { useRecordsStore } from "@/stores/records";
@@ -11,27 +11,45 @@ import type { GenerationRecord } from "@/types/models";
 
 const records = useRecordsStore();
 
+const props = defineProps<{
+  /** 外部控制的选中会话 ID（null = 全部） */
+  selected?: string | null;
+}>();
+
 const emit = defineEmits<{
-  (e: "select", recordId: string | null): void;
+  (e: "select", sessionId: string | null): void;
   (e: "new"): void;
 }>();
 
-/** 当前选中的会话 ID（null = 全部） */
-const selectedId = ref<string | null>(null);
+/** 当前选中的会话 ID（null = 全部），与外部 prop 同步 */
+const selectedId = ref<string | null>(props.selected ?? null);
+watch(
+  () => props.selected,
+  (v) => {
+    selectedId.value = v ?? null;
+  }
+);
 
 /** 正在编辑的会话 ID */
 const editingId = ref<string | null>(null);
 const editingTitle = ref("");
 
-const sessionList = computed(() => records.records);
+const sessionList = computed(() => records.sessions);
 
 function onSelect(id: string | null): void {
   selectedId.value = id;
   emit("select", id);
 }
 
+/** 会话中某条记录的状态指示（优先显示生成中） */
+function sessionStatus(rec: GenerationRecord): string {
+  const list = records.filterBySession(records.sessionIdOf(rec));
+  if (list.some((r) => r.status === "generating")) return "generating";
+  return rec.status;
+}
+
 function startEdit(rec: GenerationRecord): void {
-  editingId.value = rec.id;
+  editingId.value = records.sessionIdOf(rec);
   editingTitle.value = rec.title || rec.prompt.slice(0, 20);
 }
 
@@ -42,7 +60,7 @@ async function confirmEdit(rec: GenerationRecord): Promise<void> {
     return;
   }
   try {
-    await records.rename(rec.id, title);
+    await records.renameSession(records.sessionIdOf(rec), title);
     ElMessage.success("标题已更新");
   } catch (e) {
     ElMessage.error(`重命名失败：${String(e)}`);
@@ -58,9 +76,11 @@ function cancelEdit(): void {
 }
 
 async function onDelete(rec: GenerationRecord): Promise<void> {
+  const sid = records.sessionIdOf(rec);
+  const count = records.filterBySession(sid).length;
   try {
     await ElMessageBox.confirm(
-      `确定删除会话「${rec.title || rec.prompt.slice(0, 20)}」吗？仅删除记录，不删除已保存的图片。`,
+      `确定删除会话「${rec.title || rec.prompt.slice(0, 20)}」吗？共 ${count} 条生成记录将被删除，已保存的图片不受影响。`,
       "删除会话",
       { confirmButtonText: "删除", cancelButtonText: "取消", type: "warning", center: true }
     );
@@ -68,8 +88,8 @@ async function onDelete(rec: GenerationRecord): Promise<void> {
     return;
   }
   try {
-    await records.remove(rec.id);
-    if (selectedId.value === rec.id) {
+    await records.removeSession(sid);
+    if (selectedId.value === sid) {
       onSelect(null);
     }
     ElMessage.success("会话已删除");
@@ -109,26 +129,26 @@ function onNewSession(): void {
     <div class="flex-1 overflow-y-auto">
       <div
         v-for="rec in sessionList"
-        :key="rec.id"
+        :key="records.sessionIdOf(rec)"
         class="group flex items-center gap-2 px-3 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors"
-        :class="{ 'bg-brand-50': selectedId === rec.id }"
-        @click="onSelect(rec.id)"
+        :class="{ 'bg-brand-50': selectedId === records.sessionIdOf(rec) }"
+        @click="onSelect(records.sessionIdOf(rec))"
       >
         <!-- 状态指示点 -->
         <div
           class="w-2 h-2 rounded-full shrink-0"
           :class="{
-            'bg-emerald-400': rec.status === 'done',
-            'bg-amber-400': rec.status === 'partial_failed',
-            'bg-red-400': rec.status === 'failed',
-            'bg-gray-300': rec.status === 'cancelled',
-            'bg-brand-400 animate-pulse': rec.status === 'generating',
+            'bg-emerald-400': sessionStatus(rec) === 'done',
+            'bg-amber-400': sessionStatus(rec) === 'partial_failed',
+            'bg-red-400': sessionStatus(rec) === 'failed',
+            'bg-gray-300': sessionStatus(rec) === 'cancelled',
+            'bg-brand-400 animate-pulse': sessionStatus(rec) === 'generating',
           }"
         />
 
         <!-- 标题 / 编辑态 -->
         <div class="flex-1 min-w-0">
-          <template v-if="editingId === rec.id">
+          <template v-if="editingId === records.sessionIdOf(rec)">
             <el-input
               v-model="editingTitle"
               size="small"
@@ -139,7 +159,7 @@ function onNewSession(): void {
             />
           </template>
           <template v-else>
-            <div class="text-sm truncate" :class="{ 'text-brand-600 font-medium': selectedId === rec.id }">
+            <div class="text-sm truncate" :class="{ 'text-brand-600 font-medium': selectedId === records.sessionIdOf(rec) }">
               {{ rec.title || rec.prompt.slice(0, 20) }}
             </div>
             <div class="text-xs text-gray-400 mt-0.5">{{ formatTime(rec.createdAt) }}</div>
@@ -148,7 +168,7 @@ function onNewSession(): void {
 
         <!-- 操作按钮（hover 显示） -->
         <div
-          v-if="editingId !== rec.id"
+          v-if="editingId !== records.sessionIdOf(rec)"
           class="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
         >
           <el-button size="small" text @click.stop="startEdit(rec)">

@@ -123,6 +123,8 @@ export interface GenerationRecord {
   error: RecordError | null;
   /** 会话标题 */
   title: string;
+  /** 所属会话 ID（同一会话的多条记录共享） */
+  sessionId: string;
 }
 
 // ===== 设置 =====

@@ -45,6 +45,12 @@ impl HistoryRepo {
         } else {
             Vec::new()
         };
+        // 旧数据迁移：session_id 为空时用记录自身 id（一条记录 = 一个会话）
+        for r in records.iter_mut() {
+            if r.session_id.is_empty() {
+                r.session_id = r.id.clone();
+            }
+        }
         // 保证按创建时间倒序
         records.sort_by(|a, b| b.created_at.cmp(&a.created_at));
         Ok(Self {
@@ -117,6 +123,37 @@ impl HistoryRepo {
             self.schedule_save();
         }
         removed
+    }
+
+    /// 删除某会话的全部记录，返回删除条数
+    pub fn delete_by_session(&self, session_id: &str) -> usize {
+        let removed = {
+            let mut records = self.records.write();
+            let before = records.len();
+            records.retain(|r| r.session_id != session_id);
+            before - records.len()
+        };
+        if removed > 0 {
+            self.schedule_save();
+        }
+        removed
+    }
+
+    /// 重命名某会话的全部记录标题，返回更新条数
+    pub fn rename_by_session(&self, session_id: &str, title: &str) -> usize {
+        let count = {
+            let mut records = self.records.write();
+            let mut n = 0;
+            for r in records.iter_mut().filter(|r| r.session_id == session_id) {
+                r.title = title.to_string();
+                n += 1;
+            }
+            n
+        };
+        if count > 0 {
+            self.schedule_save();
+        }
+        count
     }
 
     /// 重命名记录标题
@@ -225,6 +262,7 @@ mod tests {
             status: RecordStatus::Done,
             error: None,
             title: "p".to_string(),
+            session_id: id.to_string(),
         }
     }
 

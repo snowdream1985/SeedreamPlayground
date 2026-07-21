@@ -215,6 +215,9 @@ pub struct GenerationRecord {
     /// 会话标题，默认取 prompt 前20字
     #[serde(default)]
     pub title: String,
+    /// 所属会话 ID（同一会话的多条记录共享；旧数据为空时迁移为记录自身 id）
+    #[serde(default)]
+    pub session_id: String,
 }
 
 // ===== 设置 =====

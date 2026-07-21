@@ -84,10 +84,12 @@ async function send(): Promise<void> {
 
   generating.value = true;
   try {
+    // 关联当前会话；新建会话模式（null）时后端会创建新会话
+    const sessionId = ui.activeSessionId ?? undefined;
     const rid =
       params.stream && ui.caps.supportsStream
-        ? await tauri.generateStream(params)
-        : await tauri.generate(params);
+        ? await tauri.generateStream(params, sessionId)
+        : await tauri.generate(params, sessionId);
     activeRequestId.value = rid;
     emit("sent", rid);
     // 清空输入（保留参数）

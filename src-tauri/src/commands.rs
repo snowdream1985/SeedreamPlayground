@@ -121,7 +121,11 @@ fn current_overrides(state: &AppState) -> ApiOverrides {
 }
 
 /// 构造占位记录（status=generating）
-fn build_placeholder_record(request_id: &str, params: &GenerateParamsDto) -> GenerationRecord {
+fn build_placeholder_record(
+    request_id: &str,
+    params: &GenerateParamsDto,
+    session_id: &str,
+) -> GenerationRecord {
     // 预估结果占位：pro 固定 1 张；lite 组图按 maxImages、否则 1 张
     let expected: u32 = if params.model.supports_sequential()
         && params.sequential_mode != crate::models::SequentialMode::Off
@@ -149,6 +153,7 @@ fn build_placeholder_record(request_id: &str, params: &GenerateParamsDto) -> Gen
         status: RecordStatus::Generating,
         error: None,
         title,
+        session_id: session_id.to_string(),
     }
 }
 
@@ -207,13 +212,18 @@ pub async fn generate(
     app: AppHandle,
     state: State<'_, AppState>,
     params: GenerateParamsDto,
+    session_id: Option<String>,
 ) -> Result<String, AppError> {
     validate_params(&params)?;
     let (api_key, save_dir) = require_config(&state)?;
     let overrides = current_overrides(&state);
 
     let request_id = uuid::Uuid::new_v4().to_string();
-    let record = build_placeholder_record(&request_id, &params);
+    // 未指定会话时新建会话（session_id = request_id）
+    let session_id = session_id
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| request_id.clone());
+    let record = build_placeholder_record(&request_id, &params, &session_id);
     state.history.upsert(record.clone());
     events::emit_all(
         &app,
@@ -255,7 +265,7 @@ async fn run_non_stream(
     match result {
         Ok(data_list) => {
             let mut record = history.get(&request_id).unwrap_or_else(|| {
-                build_placeholder_record(&request_id, &params)
+                build_placeholder_record(&request_id, &params, &request_id)
             });
             record.api_elapsed_ms = Some(api_elapsed);
             record.results.clear();
@@ -422,6 +432,7 @@ pub async fn generate_stream(
     app: AppHandle,
     state: State<'_, AppState>,
     params: GenerateParamsDto,
+    session_id: Option<String>,
 ) -> Result<String, AppError> {
     validate_params(&params)?;
     if !params.model.supports_stream() {
@@ -431,7 +442,11 @@ pub async fn generate_stream(
     let overrides = current_overrides(&state);
 
     let request_id = uuid::Uuid::new_v4().to_string();
-    let record = build_placeholder_record(&request_id, &params);
+    // 未指定会话时新建会话（session_id = request_id）
+    let session_id = session_id
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| request_id.clone());
+    let record = build_placeholder_record(&request_id, &params, &session_id);
     state.history.upsert(record.clone());
     events::emit_all(
         &app,
@@ -557,7 +572,7 @@ async fn process_stream_event(
             {
                 let mut rec = history
                     .get(request_id)
-                    .unwrap_or_else(|| build_placeholder_record(request_id, params));
+                    .unwrap_or_else(|| build_placeholder_record(request_id, params, request_id));
                 upsert_image(&mut rec, img.clone());
                 history.upsert(rec);
             }
@@ -580,7 +595,7 @@ async fn process_stream_event(
                     {
                         let mut rec = history
                             .get(request_id)
-                            .unwrap_or_else(|| build_placeholder_record(request_id, params));
+                            .unwrap_or_else(|| build_placeholder_record(request_id, params, request_id));
                         upsert_image(&mut rec, img.clone());
                         history.upsert(rec);
                     }
@@ -604,7 +619,7 @@ async fn process_stream_event(
                     {
                         let mut rec = history
                             .get(request_id)
-                            .unwrap_or_else(|| build_placeholder_record(request_id, params));
+                            .unwrap_or_else(|| build_placeholder_record(request_id, params, request_id));
                         upsert_image(&mut rec, img.clone());
                         history.upsert(rec);
                     }
@@ -630,7 +645,7 @@ async fn process_stream_event(
             {
                 let mut rec = history
                     .get(request_id)
-                    .unwrap_or_else(|| build_placeholder_record(request_id, params));
+                    .unwrap_or_else(|| build_placeholder_record(request_id, params, request_id));
                 upsert_image(&mut rec, img);
                 history.upsert(rec);
             }
@@ -711,7 +726,7 @@ fn emit_failure(
     let body = err.body();
     let mut rec = history
         .get(request_id)
-        .unwrap_or_else(|| build_placeholder_record(request_id, params));
+        .unwrap_or_else(|| build_placeholder_record(request_id, params, request_id));
     rec.status = RecordStatus::Failed;
     rec.error = Some(body.clone());
     rec.api_elapsed_ms = Some(api_elapsed);
@@ -797,6 +812,29 @@ pub async fn delete_record(
 ) -> Result<(), AppError> {
     // 仅移除 JSON 记录，不删除本地图片文件
     state.history.delete(&record_id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn delete_session(
+    state: State<'_, AppState>,
+    session_id: String,
+) -> Result<(), AppError> {
+    // 删除会话下全部记录，不删除本地图片文件
+    state.history.delete_by_session(&session_id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn rename_session(
+    state: State<'_, AppState>,
+    session_id: String,
+    title: String,
+) -> Result<(), AppError> {
+    let n = state.history.rename_by_session(&session_id, &title);
+    if n == 0 {
+        return Err(AppError::InvalidParam("会话不存在".into()));
+    }
     Ok(())
 }
 

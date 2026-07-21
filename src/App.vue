@@ -87,15 +87,21 @@ function onNewSession(): void {
 
 /** 新建会话发送后，自动切换到该会话查看生成状态 */
 function onSent(requestId: string): void {
-  if (isNewSessionMode.value) {
-    // 新建会话模式下发送，切换到该会话
-    const rec = records.records.find((r) => records.requestIdOf(r.id) === requestId);
+  if (!isNewSessionMode.value) return;
+  // STARTED 事件可能尚未到达，重试几次等待记录出现
+  let attempts = 0;
+  const trySwitch = (): void => {
+    const rec = records.records.find((r) => r.id === requestId);
     if (rec) {
-      selectedSessionId.value = rec.id;
+      const sid = records.sessionIdOf(rec);
+      selectedSessionId.value = sid;
       isNewSessionMode.value = false;
-      ui.switchSession(rec.id);
+      ui.activeSessionId = sid;
+    } else if (++attempts < 10) {
+      setTimeout(trySwitch, 100);
     }
-  }
+  };
+  trySwitch();
 }
 
 async function onRegenerate(record: GenerationRecord): Promise<void> {
@@ -133,7 +139,11 @@ async function onRegenerate(record: GenerationRecord): Promise<void> {
     <template v-else>
       <TopBar />
       <div class="flex-1 flex overflow-hidden">
-        <SessionSidebar @select="onSessionSelect" @new="onNewSession" />
+        <SessionSidebar
+          :selected="selectedSessionId"
+          @select="onSessionSelect"
+          @new="onNewSession"
+        />
         <div class="flex-1 flex flex-col overflow-hidden">
           <RecordList
             :session-id="selectedSessionId"

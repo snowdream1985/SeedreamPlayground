@@ -31,13 +31,19 @@ export async function pickDirectory(): Promise<string | null> {
 // ===== 生成 =====
 
 /** 非流式生成（pro，或 lite 关闭流式）。返回 request_id，结果通过事件推送。 */
-export async function generate(params: GenerateParams): Promise<string> {
-  return invoke<string>("generate", { params });
+export async function generate(
+  params: GenerateParams,
+  sessionId?: string
+): Promise<string> {
+  return invoke<string>("generate", { params, sessionId: sessionId ?? null });
 }
 
 /** 流式生成（仅 lite）。返回 request_id，SSE 事件通过 emit 推送。 */
-export async function generateStream(params: GenerateParams): Promise<string> {
-  return invoke<string>("generate_stream", { params });
+export async function generateStream(
+  params: GenerateParams,
+  sessionId?: string
+): Promise<string> {
+  return invoke<string>("generate_stream", { params, sessionId: sessionId ?? null });
 }
 
 export async function cancelGenerate(requestId: string): Promise<void> {
@@ -64,6 +70,14 @@ export async function deleteRecord(recordId: string): Promise<void> {
 
 export async function renameRecord(recordId: string, title: string): Promise<void> {
   return invoke<void>("rename_record", { recordId, title });
+}
+
+export async function deleteSession(sessionId: string): Promise<void> {
+  return invoke<void>("delete_session", { sessionId });
+}
+
+export async function renameSession(sessionId: string, title: string): Promise<void> {
+  return invoke<void>("rename_session", { sessionId, title });
 }
 
 export async function toggleFavorite(

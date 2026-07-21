@@ -46,10 +46,28 @@ export const useRecordsStore = defineStore("records", () => {
     dateRange: dateRangeFilter.value,
   }));
 
+  /** 记录所属会话 ID（兼容旧数据：无 sessionId 时用记录自身 id） */
+  function sessionIdOf(r: GenerationRecord): string {
+    return r.sessionId || r.id;
+  }
+
+  /** 会话列表：按 sessionId 分组，每组取最新一条记录作为会话代表 */
+  const sessions = computed<GenerationRecord[]>(() => {
+    const map = new Map<string, GenerationRecord>();
+    for (const r of records.value) {
+      const sid = sessionIdOf(r);
+      const existing = map.get(sid);
+      if (!existing || r.createdAt > existing.createdAt) {
+        map.set(sid, r);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.createdAt - a.createdAt);
+  });
+
   /** 按会话 ID 过滤记录（null = 全部） */
   function filterBySession(sessionId: string | null): GenerationRecord[] {
     return records.value.filter((r) => {
-      if (sessionId && r.id !== sessionId) return false;
+      if (sessionId && sessionIdOf(r) !== sessionId) return false;
       if (modelFilter.value && r.model !== modelFilter.value) return false;
       if (dateRangeFilter.value) {
         const key = formatDateKey(r.createdAt);
@@ -264,6 +282,25 @@ export const useRecordsStore = defineStore("records", () => {
     }
   }
 
+  /** 删除整个会话（该会话下全部记录） */
+  async function removeSession(sessionId: string): Promise<void> {
+    await tauri.deleteSession(sessionId);
+    records.value = records.value.filter((r) => sessionIdOf(r) !== sessionId);
+  }
+
+  /** 重命名整个会话 */
+  async function renameSession(sessionId: string, title: string): Promise<void> {
+    const targets = records.value.filter((r) => sessionIdOf(r) === sessionId);
+    const oldTitles = targets.map((r) => r.title);
+    targets.forEach((r) => (r.title = title)); // 乐观更新
+    try {
+      await tauri.renameSession(sessionId, title);
+    } catch (e) {
+      targets.forEach((r, i) => (r.title = oldTitles[i])); // 回滚
+      throw e;
+    }
+  }
+
   /** 取消生成 */
   async function cancel(requestId: string): Promise<void> {
     await tauri.cancelGenerate(requestId);
@@ -280,6 +317,7 @@ export const useRecordsStore = defineStore("records", () => {
   return {
     records,
     visibleRecords,
+    sessions,
     loading,
     hasMore,
     onlyFavorites,
@@ -291,9 +329,12 @@ export const useRecordsStore = defineStore("records", () => {
     initEvents,
     disposeEvents,
     filterBySession,
+    sessionIdOf,
     toggleFavoriteImage,
     remove,
     rename,
+    removeSession,
+    renameSession,
     cancel,
     requestIdOf,
   };
