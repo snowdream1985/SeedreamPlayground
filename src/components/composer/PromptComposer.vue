@@ -178,6 +178,6 @@ function onKeydown(e: KeyboardEvent): void {
 
 <style scoped>
 .prompt-input :deep(textarea) {
-  min-height: 96px;
+  min-height: 52px;
 }
 </style>
