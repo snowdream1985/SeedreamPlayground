@@ -64,18 +64,25 @@ const dropIndex = ref<number | null>(null);
 /** 刚完成拖拽时抑制 click 预览 */
 let justDragged = false;
 
-function onDragStart(i: number): void {
+function onDragStart(e: DragEvent, i: number): void {
   dragIndex.value = i;
   justDragged = false;
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = "move";
+    // 某些浏览器必须 setData 才允许拖拽
+    e.dataTransfer.setData("text/plain", String(i));
+  }
 }
 
 function onDragOver(e: DragEvent, i: number): void {
   if (dragIndex.value === null) return;
   e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
   dropIndex.value = i;
 }
 
-function onDrop(i: number): void {
+function onDrop(e: DragEvent, i: number): void {
+  e.preventDefault();
   if (dragIndex.value === null || dragIndex.value === i) {
     dragIndex.value = null;
     dropIndex.value = null;
@@ -119,15 +126,16 @@ function onThumbClick(path: string): void {
       :title="fileName(p)"
       :draggable="sortable"
       @click="onThumbClick(p)"
-      @dragstart="onDragStart(i)"
+      @dragstart="onDragStart($event, i)"
       @dragover="onDragOver($event, i)"
-      @drop="onDrop(i)"
+      @drop="onDrop($event, i)"
       @dragend="onDragEnd"
     >
       <img
         :src="src(p)"
-        class="w-full h-full object-cover"
+        class="w-full h-full object-cover pointer-events-none"
         loading="lazy"
+        draggable="false"
         @load="onLoad($event, p)"
         @error="onError"
       />

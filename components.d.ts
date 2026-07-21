@@ -31,6 +31,7 @@ declare module 'vue' {
     ParamCapsules: typeof import('./src/components/composer/ParamCapsules.vue')['default']
     ParamsDrawer: typeof import('./src/components/params/ParamsDrawer.vue')['default']
     PromptComposer: typeof import('./src/components/composer/PromptComposer.vue')['default']
+    PromptTemplates: typeof import('./src/components/composer/PromptTemplates.vue')['default']
     RecordCard: typeof import('./src/components/chat/RecordCard.vue')['default']
     RecordList: typeof import('./src/components/chat/RecordList.vue')['default']
     RefImageThumbs: typeof import('./src/components/chat/RefImageThumbs.vue')['default']
