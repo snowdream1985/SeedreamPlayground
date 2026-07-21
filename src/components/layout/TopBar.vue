@@ -24,10 +24,10 @@ function onFilterChange(): void {
   void records.refresh();
 }
 
-const dateValue = computed({
-  get: () => records.dateFilter,
-  set: (v: string | null) => {
-    records.dateFilter = v;
+const dateRangeValue = computed({
+  get: () => records.dateRangeFilter,
+  set: (v: [string, string] | null) => {
+    records.dateRangeFilter = v;
     onFilterChange();
   },
 });
@@ -87,13 +87,15 @@ const dateValue = computed({
       />
     </el-select>
 
-    <!-- 日期筛选 -->
+    <!-- 日期范围筛选 -->
     <el-date-picker
-      v-model="dateValue"
-      type="date"
-      placeholder="生成日期"
+      v-model="dateRangeValue"
+      type="daterange"
+      range-separator="至"
+      start-placeholder="开始日期"
+      end-placeholder="结束日期"
       value-format="YYYY-MM-DD"
-      class="w-36"
+      class="w-56"
       clearable
     />
 

@@ -59,13 +59,21 @@ const maxImagesMax = computed(() =>
       <!-- 生成组图（仅 lite） -->
       <section v-if="caps.supportsSequential">
         <h3 class="section-title">生成组图</h3>
-        <el-segmented
-          v-model="draft.sequentialMode"
-          :options="
-            sequentialOptions.map((m) => ({ value: m, label: SEQUENTIAL_MODE_LABELS[m] }))
-          "
-          block
-        />
+        <div class="grid grid-cols-2 gap-1.5">
+          <button
+            v-for="m in sequentialOptions"
+            :key="m"
+            class="px-3 py-2 rounded-lg border text-sm transition-colors text-center"
+            :class="
+              draft.sequentialMode === m
+                ? 'border-brand-500 bg-brand-50 text-brand-600 font-medium'
+                : 'border-gray-200 text-gray-600 hover:border-gray-300'
+            "
+            @click="draft.sequentialMode = m"
+          >
+            {{ SEQUENTIAL_MODE_LABELS[m] }}
+          </button>
+        </div>
       </section>
 
       <!-- 分辨率 -->

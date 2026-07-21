@@ -340,8 +340,8 @@ impl Default for SaveSettingsInput {
 pub struct RecordFilterDto {
     pub only_favorites: bool,
     pub model: Option<ModelId>,
-    /// YYYY-MM-DD
-    pub date: Option<String>,
+    /// 日期范围 [起始, 结束] YYYY-MM-DD
+    pub date_range: Option<(String, String)>,
 }
 
 // ===== 方舟 API 请求/响应 =====

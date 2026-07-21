@@ -101,7 +101,7 @@ async function onDelete(): Promise<void> {
     await ElMessageBox.confirm(
       "删除后仅移除该条记录，不会删除已保存到本地的图片文件。",
       "删除记录",
-      { confirmButtonText: "删除", cancelButtonText: "取消", type: "warning" }
+      { confirmButtonText: "删除", cancelButtonText: "取消", type: "warning", center: true }
     );
   } catch {
     return;

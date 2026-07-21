@@ -13,6 +13,7 @@ const records = useRecordsStore();
 
 const emit = defineEmits<{
   (e: "select", recordId: string | null): void;
+  (e: "new"): void;
 }>();
 
 /** 当前选中的会话 ID（null = 全部） */
@@ -61,7 +62,7 @@ async function onDelete(rec: GenerationRecord): Promise<void> {
     await ElMessageBox.confirm(
       `确定删除会话「${rec.title || rec.prompt.slice(0, 20)}」吗？仅删除记录，不删除已保存的图片。`,
       "删除会话",
-      { confirmButtonText: "删除", cancelButtonText: "取消", type: "warning" }
+      { confirmButtonText: "删除", cancelButtonText: "取消", type: "warning", center: true }
     );
   } catch {
     return;
@@ -79,6 +80,7 @@ async function onDelete(rec: GenerationRecord): Promise<void> {
 
 function onNewSession(): void {
   onSelect(null);
+  emit("new");
 }
 </script>
 

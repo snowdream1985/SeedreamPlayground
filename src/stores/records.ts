@@ -34,7 +34,7 @@ export const useRecordsStore = defineStore("records", () => {
   // ===== 过滤器 =====
   const onlyFavorites = ref(false);
   const modelFilter = ref<ModelId | null>(null);
-  const dateFilter = ref<string | null>(null); // YYYY-MM-DD
+  const dateRangeFilter = ref<[string, string] | null>(null);
 
   let unlisten: UnlistenFn | null = null;
   /** 进行中的 request_id → record_id（事件路由） */
@@ -43,7 +43,7 @@ export const useRecordsStore = defineStore("records", () => {
   const currentFilter = computed<RecordFilter>(() => ({
     onlyFavorites: onlyFavorites.value,
     model: modelFilter.value,
-    date: dateFilter.value,
+    dateRange: dateRangeFilter.value,
   }));
 
   /** 按会话 ID 过滤记录（null = 全部） */
@@ -51,8 +51,10 @@ export const useRecordsStore = defineStore("records", () => {
     return records.value.filter((r) => {
       if (sessionId && r.id !== sessionId) return false;
       if (modelFilter.value && r.model !== modelFilter.value) return false;
-      if (dateFilter.value && formatDateKey(r.createdAt) !== dateFilter.value)
-        return false;
+      if (dateRangeFilter.value) {
+        const key = formatDateKey(r.createdAt);
+        if (key < dateRangeFilter.value[0] || key > dateRangeFilter.value[1]) return false;
+      }
       if (onlyFavorites.value && !r.results.some((i) => i.favorite)) return false;
       return true;
     });
@@ -62,8 +64,10 @@ export const useRecordsStore = defineStore("records", () => {
   const visibleRecords = computed<GenerationRecord[]>(() => {
     return records.value.filter((r) => {
       if (modelFilter.value && r.model !== modelFilter.value) return false;
-      if (dateFilter.value && formatDateKey(r.createdAt) !== dateFilter.value)
-        return false;
+      if (dateRangeFilter.value) {
+        const key = formatDateKey(r.createdAt);
+        if (key < dateRangeFilter.value[0] || key > dateRangeFilter.value[1]) return false;
+      }
       if (onlyFavorites.value && !r.results.some((i) => i.favorite)) return false;
       return true;
     });
@@ -280,7 +284,7 @@ export const useRecordsStore = defineStore("records", () => {
     hasMore,
     onlyFavorites,
     modelFilter,
-    dateFilter,
+    dateRangeFilter,
     hasGenerating,
     refresh,
     loadMore,

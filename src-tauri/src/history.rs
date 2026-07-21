@@ -77,8 +77,9 @@ impl HistoryRepo {
                 if filter.only_favorites && !r.results.iter().any(|i| i.favorite) {
                     return false;
                 }
-                if let Some(date) = &filter.date {
-                    if !date.is_empty() && &date_key(r.created_at) != date {
+                if let Some((start, end)) = &filter.date_range {
+                    let key = date_key(r.created_at);
+                    if key < *start || key > *end {
                         return false;
                     }
                 }
@@ -296,7 +297,7 @@ mod tests {
             &RecordFilterDto {
                 only_favorites: true,
                 model: None,
-                date: None,
+                date_range: None,
             },
         );
         assert_eq!(fav_only.len(), 1);
@@ -308,7 +309,7 @@ mod tests {
             &RecordFilterDto {
                 only_favorites: false,
                 model: Some(ModelId::Pro),
-                date: None,
+                date_range: None,
             },
         );
         assert_eq!(pro_only.len(), 1);
@@ -342,7 +343,7 @@ mod tests {
             &RecordFilterDto {
                 only_favorites: false,
                 model: None,
-                date: Some(key.clone()),
+                date_range: Some((key.clone(), key.clone())),
             },
         );
         assert_eq!(filtered.len(), 1);
@@ -352,7 +353,7 @@ mod tests {
             &RecordFilterDto {
                 only_favorites: false,
                 model: None,
-                date: Some("1999-01-01".to_string()),
+                date_range: Some(("1999-01-01".to_string(), "1999-01-02".to_string())),
             },
         );
         assert!(miss.is_empty());

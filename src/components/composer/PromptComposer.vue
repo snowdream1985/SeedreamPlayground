@@ -17,6 +17,18 @@ import type { GenerateParams, SequentialMode } from "@/types/models";
 
 const emit = defineEmits<{ (e: "sent"): void }>();
 
+/** 暴露滚动方法供父组件调用 */
+const composerRef = ref<HTMLElement | null>(null);
+function scrollIntoView(): void {
+  composerRef.value?.scrollIntoView({ behavior: "smooth", block: "end" });
+  // 聚焦到文本框
+  const textarea = composerRef.value?.querySelector("textarea");
+  if (textarea) {
+    setTimeout(() => textarea.focus(), 300);
+  }
+}
+defineExpose({ scrollIntoView });
+
 const ui = useUiStore();
 const records = useRecordsStore();
 const settings = useSettingsStore();
@@ -120,7 +132,7 @@ function onKeydown(e: KeyboardEvent): void {
 </script>
 
 <template>
-  <div class="shrink-0 bg-white border-t border-gray-200 px-4 pt-3 pb-2">
+  <div ref="composerRef" class="shrink-0 bg-white border-t border-gray-200 px-4 pt-3 pb-2">
     <div class="max-w-4xl mx-auto">
       <div class="flex items-end gap-3">
         <!-- 参考图 -->

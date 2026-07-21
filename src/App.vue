@@ -67,9 +67,15 @@ function onPickExample(ex: ExampleItem): void {
 
 /** 当前选中的会话过滤（null = 全部） */
 const selectedSessionId = ref<string | null>(null);
+const promptComposerRef = ref<{ scrollIntoView: () => void } | null>(null);
 
 function onSessionSelect(recordId: string | null): void {
   selectedSessionId.value = recordId;
+}
+
+function onNewSession(): void {
+  // 滚动到底部输入区，方便用户直接开始创作
+  promptComposerRef.value?.scrollIntoView();
 }
 
 async function onRegenerate(record: GenerationRecord): Promise<void> {
@@ -107,7 +113,7 @@ async function onRegenerate(record: GenerationRecord): Promise<void> {
     <template v-else>
       <TopBar />
       <div class="flex-1 flex overflow-hidden">
-        <SessionSidebar @select="onSessionSelect" />
+        <SessionSidebar @select="onSessionSelect" @new="onNewSession" />
         <div class="flex-1 flex flex-col overflow-hidden">
           <RecordList
             :session-id="selectedSessionId"
@@ -115,7 +121,7 @@ async function onRegenerate(record: GenerationRecord): Promise<void> {
             @regenerate="onRegenerate"
             @pick-example="onPickExample"
           />
-          <PromptComposer />
+          <PromptComposer ref="promptComposerRef" />
           <StatusBar />
         </div>
       </div>

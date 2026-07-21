@@ -164,6 +164,6 @@ export const DEFAULT_MODEL_LITE = "doubao-seedream-5-0-260128";
 export interface RecordFilter {
   onlyFavorites: boolean;
   model: ModelId | null;
-  /** 日期 YYYY-MM-DD，null 表示全部 */
-  date: string | null;
+  /** 日期范围 [起始, 结束] YYYY-MM-DD，null 表示全部 */
+  dateRange: [string, string] | null;
 }
