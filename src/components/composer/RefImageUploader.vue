@@ -83,7 +83,7 @@ function onDrop(e: DragEvent): void {
       v-if="ui.draftRefImages.length"
       :paths="ui.draftRefImages"
       removable
-      :size="72"
+      :size="96"
       @remove="onRemove"
     />
   </div>

@@ -213,7 +213,7 @@ function onMoreCommand(cmd: string): void {
 
     <!-- 参数标签行 -->
     <div class="mt-2 flex flex-wrap items-center gap-1.5">
-      <RefImageThumbs v-if="record.refImages.length" :paths="record.refImages" :size="56" />
+      <RefImageThumbs v-if="record.refImages.length" :paths="record.refImages" :size="72" />
       <el-tag
         v-for="t in paramTags"
         :key="t"
