@@ -75,9 +75,9 @@ function onDrop(e: DragEvent): void {
 <template>
   <div class="flex items-end gap-2" @drop.prevent="onDrop" @dragover.prevent>
     <el-tooltip content="添加参考图（可多选）" placement="top" :show-after="300">
-      <el-button circle @click="onPick">
-        <el-icon><Picture /></el-icon>
-      </el-button>
+      <button class="add-btn" title="添加参考图" @click="onPick">
+        <el-icon :size="28"><Picture /></el-icon>
+      </button>
     </el-tooltip>
     <RefImageThumbs
       v-if="ui.draftRefImages.length"
@@ -88,3 +88,23 @@ function onDrop(e: DragEvent): void {
     />
   </div>
 </template>
+
+<style scoped>
+.add-btn {
+  width: 96px;
+  height: 96px;
+  border-radius: 8px;
+  border: 1.5px dashed #d1d5db;
+  background: #f9fafb;
+  color: #9ca3af;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.add-btn:hover {
+  border-color: #0ea5e9;
+  color: #0ea5e9;
+  background: #f0f9ff;
+}
+</style>
