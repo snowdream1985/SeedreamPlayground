@@ -11,13 +11,18 @@ const props = withDefaults(
   defineProps<{
     paths: string[];
     removable?: boolean;
+    /** 可拖拽排序 */
+    sortable?: boolean;
     /** 缩略图高度（宽度按图片真实比例自适应） */
     size?: number;
   }>(),
-  { removable: false, size: 40 }
+  { removable: false, sortable: false, size: 40 }
 );
 
-const emit = defineEmits<{ (e: "remove", path: string): void }>();
+const emit = defineEmits<{
+  (e: "remove", path: string): void;
+  (e: "reorder", paths: string[]): void;
+}>();
 
 /** 全屏预览的参考图路径 */
 const previewPath = ref<string | null>(null);
@@ -52,17 +57,72 @@ function thumbStyle(path: string): Record<string, string> {
   const w = Math.max(24, Math.round(h * r));
   return { width: w + "px", height: h + "px" };
 }
+
+// ===== 拖拽排序 =====
+const dragIndex = ref<number | null>(null);
+const dropIndex = ref<number | null>(null);
+/** 刚完成拖拽时抑制 click 预览 */
+let justDragged = false;
+
+function onDragStart(i: number): void {
+  dragIndex.value = i;
+  justDragged = false;
+}
+
+function onDragOver(e: DragEvent, i: number): void {
+  if (dragIndex.value === null) return;
+  e.preventDefault();
+  dropIndex.value = i;
+}
+
+function onDrop(i: number): void {
+  if (dragIndex.value === null || dragIndex.value === i) {
+    dragIndex.value = null;
+    dropIndex.value = null;
+    return;
+  }
+  const arr = [...props.paths];
+  const [moved] = arr.splice(dragIndex.value, 1);
+  arr.splice(i, 0, moved);
+  emit("reorder", arr);
+  dragIndex.value = null;
+  dropIndex.value = null;
+  justDragged = true;
+  setTimeout(() => (justDragged = false), 100);
+}
+
+function onDragEnd(): void {
+  dragIndex.value = null;
+  dropIndex.value = null;
+}
+
+function onThumbClick(path: string): void {
+  if (justDragged) return;
+  previewPath.value = path;
+}
 </script>
 
 <template>
   <div class="flex flex-wrap gap-1.5">
     <div
-      v-for="p in props.paths"
+      v-for="(p, i) in props.paths"
       :key="p"
-      class="relative rounded-md overflow-hidden border border-gray-200 bg-gray-100 group shrink-0 cursor-zoom-in"
+      class="relative rounded-md overflow-hidden border bg-gray-100 group shrink-0 transition-shadow"
+      :class="[
+        sortable ? 'cursor-grab' : 'cursor-zoom-in',
+        dragIndex === i ? 'opacity-40' : '',
+        dropIndex === i && dragIndex !== null && dragIndex !== i
+          ? 'border-brand-500 ring-2 ring-brand-300'
+          : 'border-gray-200',
+      ]"
       :style="thumbStyle(p)"
       :title="fileName(p)"
-      @click="previewPath = p"
+      :draggable="sortable"
+      @click="onThumbClick(p)"
+      @dragstart="onDragStart(i)"
+      @dragover="onDragOver($event, i)"
+      @drop="onDrop(i)"
+      @dragend="onDragEnd"
     >
       <img
         :src="src(p)"

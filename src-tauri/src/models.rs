@@ -338,6 +338,23 @@ impl Default for SaveSettingsInput {
 
 // ===== 历史过滤 =====
 
+/// 会话聚合摘要（侧边栏列表用）
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionSummary {
+    pub session_id: String,
+    pub title: String,
+    pub prompt: String,
+    /// 会话内最新记录时间
+    pub latest_at: i64,
+    /// 会话内记录数
+    pub count: usize,
+    /// 是否有生成中的记录
+    pub has_generating: bool,
+    /// 最新记录状态
+    pub last_status: RecordStatus,
+}
+
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RecordFilterDto {
@@ -345,6 +362,8 @@ pub struct RecordFilterDto {
     pub model: Option<ModelId>,
     /// 日期范围 [起始, 结束] YYYY-MM-DD
     pub date_range: Option<(String, String)>,
+    /// 按会话过滤
+    pub session_id: Option<String>,
 }
 
 // ===== 方舟 API 请求/响应 =====

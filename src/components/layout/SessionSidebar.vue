@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /**
- * 左侧会话侧边栏：会话列表、新建、编辑标题、删除、选中过滤。
+ * 左侧会话侧边栏：会话列表（后端聚合，含记录数）、新建、编辑标题、删除、导出、选中过滤。
  */
 import { computed, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Plus, Edit, Delete, ChatDotRound } from "@element-plus/icons-vue";
+import { Plus, Edit, Delete, ChatDotRound, FolderOpened } from "@element-plus/icons-vue";
 import { useRecordsStore } from "@/stores/records";
 import { formatTime } from "@/utils/format";
-import type { GenerationRecord } from "@/types/models";
+import * as tauri from "@/services/tauri";
+import type { SessionSummary } from "@/types/models";
 
 const records = useRecordsStore();
 
@@ -34,33 +35,35 @@ watch(
 const editingId = ref<string | null>(null);
 const editingTitle = ref("");
 
-const sessionList = computed(() => records.sessions);
+const sessionList = computed(() => records.summaries);
 
 function onSelect(id: string | null): void {
   selectedId.value = id;
   emit("select", id);
 }
 
-/** 会话中某条记录的状态指示（优先显示生成中） */
-function sessionStatus(rec: GenerationRecord): string {
-  const list = records.filterBySession(records.sessionIdOf(rec));
-  if (list.some((r) => r.status === "generating")) return "generating";
-  return rec.status;
+function displayTitle(s: SessionSummary): string {
+  return s.title || s.prompt.slice(0, 20);
 }
 
-function startEdit(rec: GenerationRecord): void {
-  editingId.value = records.sessionIdOf(rec);
-  editingTitle.value = rec.title || rec.prompt.slice(0, 20);
+/** 会话状态指示（生成中优先） */
+function statusOf(s: SessionSummary): string {
+  return s.hasGenerating ? "generating" : s.lastStatus;
 }
 
-async function confirmEdit(rec: GenerationRecord): Promise<void> {
+function startEdit(s: SessionSummary): void {
+  editingId.value = s.sessionId;
+  editingTitle.value = displayTitle(s);
+}
+
+async function confirmEdit(s: SessionSummary): Promise<void> {
   const title = editingTitle.value.trim();
   if (!title) {
     ElMessage.warning("标题不能为空");
     return;
   }
   try {
-    await records.renameSession(records.sessionIdOf(rec), title);
+    await records.renameSession(s.sessionId, title);
     ElMessage.success("标题已更新");
   } catch (e) {
     ElMessage.error(`重命名失败：${String(e)}`);
@@ -75,12 +78,10 @@ function cancelEdit(): void {
   editingTitle.value = "";
 }
 
-async function onDelete(rec: GenerationRecord): Promise<void> {
-  const sid = records.sessionIdOf(rec);
-  const count = records.filterBySession(sid).length;
+async function onDelete(s: SessionSummary): Promise<void> {
   try {
     await ElMessageBox.confirm(
-      `确定删除会话「${rec.title || rec.prompt.slice(0, 20)}」吗？共 ${count} 条生成记录将被删除，已保存的图片不受影响。`,
+      `确定删除会话「${displayTitle(s)}」吗？共 ${s.count} 条生成记录将被删除，已保存的图片不受影响。`,
       "删除会话",
       { confirmButtonText: "删除", cancelButtonText: "取消", type: "warning", center: true }
     );
@@ -88,13 +89,26 @@ async function onDelete(rec: GenerationRecord): Promise<void> {
     return;
   }
   try {
-    await records.removeSession(sid);
-    if (selectedId.value === sid) {
+    await records.removeSession(s.sessionId);
+    if (selectedId.value === s.sessionId) {
       onSelect(null);
     }
     ElMessage.success("会话已删除");
   } catch (e) {
     ElMessage.error(`删除失败：${String(e)}`);
+  }
+}
+
+/** 导出会话全部图片到选定目录 */
+async function onExport(s: SessionSummary): Promise<void> {
+  const dir = await tauri.pickDirectory();
+  if (!dir) return;
+  try {
+    const count = await tauri.exportSessionImages(s.sessionId, dir);
+    if (count > 0) ElMessage.success(`已导出 ${count} 张图片`);
+    else ElMessage.warning("该会话没有可导出的图片");
+  } catch (e) {
+    ElMessage.error(`导出失败：${String(e)}`);
   }
 }
 
@@ -128,53 +142,58 @@ function onNewSession(): void {
     <!-- 会话列表 -->
     <div class="flex-1 overflow-y-auto">
       <div
-        v-for="rec in sessionList"
-        :key="records.sessionIdOf(rec)"
+        v-for="s in sessionList"
+        :key="s.sessionId"
         class="group flex items-center gap-2 px-3 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors"
-        :class="{ 'bg-brand-50': selectedId === records.sessionIdOf(rec) }"
-        @click="onSelect(records.sessionIdOf(rec))"
+        :class="{ 'bg-brand-50': selectedId === s.sessionId }"
+        @click="onSelect(s.sessionId)"
       >
         <!-- 状态指示点 -->
         <div
           class="w-2 h-2 rounded-full shrink-0"
           :class="{
-            'bg-emerald-400': sessionStatus(rec) === 'done',
-            'bg-amber-400': sessionStatus(rec) === 'partial_failed',
-            'bg-red-400': sessionStatus(rec) === 'failed',
-            'bg-gray-300': sessionStatus(rec) === 'cancelled',
-            'bg-brand-400 animate-pulse': sessionStatus(rec) === 'generating',
+            'bg-emerald-400': statusOf(s) === 'done',
+            'bg-amber-400': statusOf(s) === 'partial_failed',
+            'bg-red-400': statusOf(s) === 'failed',
+            'bg-gray-300': statusOf(s) === 'cancelled',
+            'bg-brand-400 animate-pulse': statusOf(s) === 'generating',
           }"
         />
 
         <!-- 标题 / 编辑态 -->
         <div class="flex-1 min-w-0">
-          <template v-if="editingId === records.sessionIdOf(rec)">
+          <template v-if="editingId === s.sessionId">
             <el-input
               v-model="editingTitle"
               size="small"
               autofocus
-              @keyup.enter="confirmEdit(rec)"
+              @keyup.enter="confirmEdit(s)"
               @keyup.esc="cancelEdit"
-              @blur="confirmEdit(rec)"
+              @blur="confirmEdit(s)"
             />
           </template>
           <template v-else>
-            <div class="text-sm truncate" :class="{ 'text-brand-600 font-medium': selectedId === records.sessionIdOf(rec) }">
-              {{ rec.title || rec.prompt.slice(0, 20) }}
+            <div class="text-sm truncate" :class="{ 'text-brand-600 font-medium': selectedId === s.sessionId }">
+              {{ displayTitle(s) }}
             </div>
-            <div class="text-xs text-gray-400 mt-0.5">{{ formatTime(rec.createdAt) }}</div>
+            <div class="text-xs text-gray-400 mt-0.5">
+              {{ formatTime(s.latestAt) }} · {{ s.count }} 条
+            </div>
           </template>
         </div>
 
         <!-- 操作按钮（hover 显示） -->
         <div
-          v-if="editingId !== records.sessionIdOf(rec)"
+          v-if="editingId !== s.sessionId"
           class="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
         >
-          <el-button size="small" text @click.stop="startEdit(rec)">
+          <el-button size="small" text title="导出图片" @click.stop="onExport(s)">
+            <el-icon :size="13"><FolderOpened /></el-icon>
+          </el-button>
+          <el-button size="small" text title="重命名" @click.stop="startEdit(s)">
             <el-icon :size="13"><Edit /></el-icon>
           </el-button>
-          <el-button size="small" text @click.stop="onDelete(rec)">
+          <el-button size="small" text title="删除会话" @click.stop="onDelete(s)">
             <el-icon :size="13"><Delete /></el-icon>
           </el-button>
         </div>

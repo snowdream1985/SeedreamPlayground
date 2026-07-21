@@ -83,8 +83,10 @@ function onDrop(e: DragEvent): void {
       v-if="ui.draftRefImages.length"
       :paths="ui.draftRefImages"
       removable
+      sortable
       :size="96"
       @remove="onRemove"
+      @reorder="(paths) => (ui.draftRefImages = paths)"
     />
   </div>
 </template>

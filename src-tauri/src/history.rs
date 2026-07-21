@@ -64,6 +64,40 @@ impl HistoryRepo {
         self.records.read().iter().find(|r| r.id == record_id).cloned()
     }
 
+    /// 会话聚合列表（侧边栏用，全量，按最新时间倒序）
+    pub fn list_sessions(&self) -> Vec<crate::models::SessionSummary> {
+        use crate::models::SessionSummary;
+        use std::collections::HashMap;
+        let records = self.records.read();
+        let mut map: HashMap<String, SessionSummary> = HashMap::new();
+        for r in records.iter() {
+            let e = map
+                .entry(r.session_id.clone())
+                .or_insert_with(|| SessionSummary {
+                    session_id: r.session_id.clone(),
+                    title: r.title.clone(),
+                    prompt: r.prompt.clone(),
+                    latest_at: r.created_at,
+                    count: 0,
+                    has_generating: false,
+                    last_status: r.status,
+                });
+            e.count += 1;
+            if r.status == crate::models::RecordStatus::Generating {
+                e.has_generating = true;
+            }
+            if r.created_at >= e.latest_at {
+                e.latest_at = r.created_at;
+                e.title = r.title.clone();
+                e.prompt = r.prompt.clone();
+                e.last_status = r.status;
+            }
+        }
+        let mut list: Vec<_> = map.into_values().collect();
+        list.sort_by(|a, b| b.latest_at.cmp(&a.latest_at));
+        list
+    }
+
     /// 分页 + 过滤查询（内存中过滤后切片）
     pub fn list(
         &self,
@@ -86,6 +120,11 @@ impl HistoryRepo {
                 if let Some((start, end)) = &filter.date_range {
                     let key = date_key(r.created_at);
                     if key < *start || key > *end {
+                        return false;
+                    }
+                }
+                if let Some(sid) = &filter.session_id {
+                    if !sid.is_empty() && &r.session_id != sid {
                         return false;
                     }
                 }
@@ -336,6 +375,7 @@ mod tests {
                 only_favorites: true,
                 model: None,
                 date_range: None,
+                session_id: None,
             },
         );
         assert_eq!(fav_only.len(), 1);
@@ -348,6 +388,7 @@ mod tests {
                 only_favorites: false,
                 model: Some(ModelId::Pro),
                 date_range: None,
+                session_id: None,
             },
         );
         assert_eq!(pro_only.len(), 1);
@@ -382,6 +423,7 @@ mod tests {
                 only_favorites: false,
                 model: None,
                 date_range: Some((key.clone(), key.clone())),
+                session_id: None,
             },
         );
         assert_eq!(filtered.len(), 1);
@@ -392,6 +434,7 @@ mod tests {
                 only_favorites: false,
                 model: None,
                 date_range: Some(("1999-01-01".to_string(), "1999-01-02".to_string())),
+                session_id: None,
             },
         );
         assert!(miss.is_empty());

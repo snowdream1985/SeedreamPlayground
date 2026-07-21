@@ -2,7 +2,7 @@
 /**
  * 对话列表容器：滚动加载（触底加载更多）、空态示例宫格。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRecordsStore } from "@/stores/records";
 import RecordCard from "./RecordCard.vue";
 import EmptyStateExamples from "./EmptyStateExamples.vue";
@@ -26,13 +26,31 @@ const records = useRecordsStore();
 
 const listRef = ref<HTMLElement | null>(null);
 
-/** 根据会话过滤后的记录 */
+/** 根据会话过滤后的记录（会话模式按时间正序，旧在上新在下，类似聊天） */
 const displayRecords = computed(() => {
   if (props.sessionId === undefined || props.sessionId === null) {
     return records.visibleRecords;
   }
-  return records.filterBySession(props.sessionId);
+  return [...records.filterBySession(props.sessionId)].sort(
+    (a, b) => a.createdAt - b.createdAt
+  );
 });
+
+/** 滚动到底部（会话模式：进入会话/新记录/状态变化时） */
+function scrollToBottom(): void {
+  void nextTick(() => {
+    const el = listRef.value;
+    if (el) el.scrollTop = el.scrollHeight;
+  });
+}
+
+watch(
+  () => [props.sessionId, displayRecords.value.length],
+  () => {
+    if (props.sessionId) scrollToBottom();
+  },
+  { immediate: true }
+);
 
 /** 新建会话模式下始终显示空态 */
 const isEmpty = computed(

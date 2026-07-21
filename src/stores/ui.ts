@@ -2,9 +2,9 @@
  * UI Store：当前视图、参数抽屉、输入区草稿、参考图草稿、灯箱状态。
  */
 import { defineStore } from "pinia";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { MODEL_CAPS } from "@/constants/models";
-import { LS_LAST_MODEL } from "@/constants/storage";
+import { LS_LAST_MODEL, LS_DRAFTS, LS_DARK_MODE } from "@/constants/storage";
 import type {
   GenerateParams,
   GenerationRecord,
@@ -54,6 +54,19 @@ export const useUiStore = defineStore("ui", () => {
 
   /** 灯箱 */
   const lightbox = ref<LightboxState | null>(null);
+
+  /** 深色模式 */
+  const darkMode = ref(localStorage.getItem(LS_DARK_MODE) === "1");
+
+  function applyDarkClass(): void {
+    document.documentElement.classList.toggle("dark", darkMode.value);
+  }
+  function toggleDark(): void {
+    darkMode.value = !darkMode.value;
+    localStorage.setItem(LS_DARK_MODE, darkMode.value ? "1" : "0");
+    applyDarkClass();
+  }
+  applyDarkClass();
 
   const caps = computed(() => MODEL_CAPS[currentModel.value]);
 
@@ -157,6 +170,58 @@ export const useUiStore = defineStore("ui", () => {
     draftRefImages.value = [];
   }
 
+  // ===== 草稿持久化（localStorage，防抖写入） =====
+
+  let persistTimer: number | null = null;
+  function persistDrafts(): void {
+    if (persistTimer !== null) window.clearTimeout(persistTimer);
+    persistTimer = window.setTimeout(() => {
+      try {
+        const data = {
+          current: { draft: draft.value, draftRefImages: draftRefImages.value },
+          sessions: Object.fromEntries(sessionDrafts.value),
+        };
+        localStorage.setItem(LS_DRAFTS, JSON.stringify(data));
+      } catch {
+        // 存储超限等异常忽略
+      }
+    }, 300);
+  }
+
+  function loadDrafts(): void {
+    try {
+      const raw = localStorage.getItem(LS_DRAFTS);
+      if (!raw) return;
+      const data = JSON.parse(raw) as {
+        current?: { draft?: Partial<GenerateParams>; draftRefImages?: string[] };
+        sessions?: Record<string, { draft: GenerateParams; draftRefImages: string[] }>;
+      };
+      if (data.current?.draft) {
+        const d = data.current.draft;
+        if (d.model && d.model in MODEL_CAPS) {
+          currentModel.value = d.model;
+          draft.value = { ...defaultDraft(d.model), ...d, model: d.model };
+          draftRefImages.value = data.current.draftRefImages ?? [];
+        }
+      }
+      if (data.sessions) {
+        for (const [sid, saved] of Object.entries(data.sessions)) {
+          if (saved?.draft?.model && saved.draft.model in MODEL_CAPS) {
+            sessionDrafts.value.set(sid, {
+              draft: { ...defaultDraft(saved.draft.model), ...saved.draft },
+              draftRefImages: saved.draftRefImages ?? [],
+            });
+          }
+        }
+      }
+    } catch {
+      // 数据损坏时忽略，使用默认值
+    }
+  }
+
+  loadDrafts();
+  watch([draft, draftRefImages, sessionDrafts], persistDrafts, { deep: true });
+
   return {
     currentView,
     drawerOpen,
@@ -178,5 +243,7 @@ export const useUiStore = defineStore("ui", () => {
     switchSession,
     newSession,
     saveSessionDraft,
+    darkMode,
+    toggleDark,
   };
 });

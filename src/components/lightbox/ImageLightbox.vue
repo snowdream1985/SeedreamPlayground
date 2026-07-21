@@ -2,7 +2,7 @@
 /**
  * 灯箱全屏预览：左右切换（按钮 + 键盘 ←→）、ESC 关闭、收藏、下载、删除、添加为参考图。
  */
-import { computed, onBeforeUnmount, onMounted } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
@@ -40,6 +40,71 @@ const currentIndex = computed(() =>
 const src = computed(() =>
   image.value?.localPath ? convertFileSrc(image.value.localPath) : null
 );
+
+// ===== 缩放 / 拖拽 =====
+const scale = ref(1);
+const tx = ref(0);
+const ty = ref(0);
+let dragging = false;
+let lastX = 0;
+let lastY = 0;
+let moved = false;
+
+function resetZoom(): void {
+  scale.value = 1;
+  tx.value = 0;
+  ty.value = 0;
+}
+
+function onWheel(e: WheelEvent): void {
+  const delta = e.deltaY > 0 ? -0.2 : 0.2;
+  scale.value = Math.min(5, Math.max(0.3, scale.value + delta));
+}
+
+function onImgMouseDown(e: MouseEvent): void {
+  dragging = true;
+  moved = false;
+  lastX = e.clientX;
+  lastY = e.clientY;
+}
+
+function onWindowMouseMove(e: MouseEvent): void {
+  if (!dragging) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+  tx.value += dx;
+  ty.value += dy;
+  lastX = e.clientX;
+  lastY = e.clientY;
+}
+
+function onWindowMouseUp(): void {
+  dragging = false;
+}
+
+/** 拖拽后抑制 click 触发的关闭 */
+function onImgClick(e: MouseEvent): void {
+  if (moved) {
+    e.stopPropagation();
+    moved = false;
+  }
+}
+
+// 切换图片时重置缩放
+watch(
+  () => ui.lightbox?.imageId,
+  () => resetZoom()
+);
+
+onMounted(() => {
+  window.addEventListener("mousemove", onWindowMouseMove);
+  window.addEventListener("mouseup", onWindowMouseUp);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("mousemove", onWindowMouseMove);
+  window.removeEventListener("mouseup", onWindowMouseUp);
+});
 
 function close(): void {
   ui.closeLightbox();
@@ -144,13 +209,30 @@ async function onDelete(): Promise<void> {
         <el-icon :size="24"><ArrowRight /></el-icon>
       </button>
 
-      <!-- 图片 -->
+      <!-- 图片（滚轮缩放、拖拽平移、双击切换 1x/2x） -->
       <img
         v-if="src"
         :src="src"
         class="max-w-[86vw] max-h-[82vh] object-contain rounded-md shadow-2xl select-none"
+        :class="scale === 1 ? 'cursor-zoom-in' : 'cursor-grab'"
+        :style="{ transform: `translate(${tx}px, ${ty}px) scale(${scale})` }"
         :alt="record?.prompt ?? ''"
+        draggable="false"
+        @wheel.prevent="onWheel"
+        @mousedown.prevent="onImgMouseDown"
+        @click="onImgClick"
+        @dblclick.stop="scale === 1 ? (scale = 2) : resetZoom()"
       />
+
+      <!-- 缩放指示 -->
+      <div
+        v-if="scale !== 1"
+        class="absolute top-4 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-black/60 text-xs text-gray-200 select-none cursor-pointer"
+        title="点击重置缩放"
+        @click="resetZoom"
+      >
+        {{ Math.round(scale * 100) }}%
+      </div>
 
       <!-- 底部工具条 -->
       <div

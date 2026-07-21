@@ -168,4 +168,21 @@ export interface RecordFilter {
   model: ModelId | null;
   /** 日期范围 [起始, 结束] YYYY-MM-DD，null 表示全部 */
   dateRange: [string, string] | null;
+  /** 按会话过滤，null 表示全部 */
+  sessionId?: string | null;
+}
+
+/** 会话聚合摘要（侧边栏列表用） */
+export interface SessionSummary {
+  sessionId: string;
+  title: string;
+  prompt: string;
+  /** 会话内最新记录时间（epoch ms） */
+  latestAt: number;
+  /** 会话内记录数 */
+  count: number;
+  /** 是否有生成中的记录 */
+  hasGenerating: boolean;
+  /** 最新记录状态 */
+  lastStatus: RecordStatus;
 }

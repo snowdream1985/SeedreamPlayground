@@ -8,6 +8,7 @@ import type {
   GenerationRecord,
   RecordFilter,
   SaveSettingsInput,
+  SessionSummary,
 } from "@/types/models";
 
 // ===== 设置 =====
@@ -74,6 +75,18 @@ export async function renameRecord(recordId: string, title: string): Promise<voi
 
 export async function deleteSession(sessionId: string): Promise<void> {
   return invoke<void>("delete_session", { sessionId });
+}
+
+export async function listSessions(): Promise<SessionSummary[]> {
+  return invoke<SessionSummary[]>("list_sessions");
+}
+
+/** 导出会话全部图片到指定目录，返回导出数量 */
+export async function exportSessionImages(
+  sessionId: string,
+  targetDir: string
+): Promise<number> {
+  return invoke<number>("export_session_images", { sessionId, targetDir });
 }
 
 export async function renameSession(sessionId: string, title: string): Promise<void> {

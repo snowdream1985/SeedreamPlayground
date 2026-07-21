@@ -3,7 +3,7 @@
  * 根布局：currentView 切换 Main / Settings；无 vue-router。
  * 主界面三段式：顶栏 / 对话列表 / 底部输入区 + 页脚 + 参数抽屉 + 灯箱。
  */
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import TopBar from "@/components/layout/TopBar.vue";
 import StatusBar from "@/components/layout/StatusBar.vue";
@@ -37,6 +37,10 @@ onMounted(async () => {
   if (!settings.hasApiKey) {
     ui.openSettings();
     ElMessage.info("首次使用请先配置 API Key 与保存目录");
+  }
+  // 请求系统通知权限（用于生成完成提醒）
+  if ("Notification" in window && Notification.permission === "default") {
+    void Notification.requestPermission();
   }
 });
 
@@ -75,12 +79,17 @@ function onSessionSelect(recordId: string | null): void {
   selectedSessionId.value = recordId;
   isNewSessionMode.value = false;
   ui.switchSession(recordId);
+  // 后端按会话过滤分页加载，保证会话内记录完整
+  records.sessionFilter = recordId;
+  void records.refresh();
 }
 
 function onNewSession(): void {
   selectedSessionId.value = null;
   isNewSessionMode.value = true;
   ui.newSession();
+  records.sessionFilter = null;
+  void records.refresh();
   // 滚动到底部输入区，方便用户直接开始创作
   promptComposerRef.value?.scrollIntoView();
 }
@@ -103,6 +112,20 @@ function onSent(requestId: string): void {
   };
   trySwitch();
 }
+
+/** 当前选中会话被删空后自动切回"全部记录" */
+watch(
+  () => records.summaries,
+  (list) => {
+    const sid = selectedSessionId.value;
+    if (sid && !list.some((s) => s.sessionId === sid)) {
+      selectedSessionId.value = null;
+      ui.activeSessionId = null;
+      records.sessionFilter = null;
+      void records.refresh();
+    }
+  }
+);
 
 async function onRegenerate(record: GenerationRecord): Promise<void> {
   if (!settings.hasApiKey || !settings.saveDir) {

@@ -15,3 +15,6 @@ export const EVT_SETTINGS_CHANGED = "settings://changed";
 /** localStorage keys（仅存 UI 偏好，不含敏感信息） */
 export const LS_LAST_MODEL = "am:lastModel";
 export const LS_EXAMPLES_COLLAPSED = "am:examplesCollapsed";
+export const LS_DRAFTS = "am:drafts";
+export const LS_DARK_MODE = "am:darkMode";
+export const LS_PROMPT_TEMPLATES = "am:promptTemplates";

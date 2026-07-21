@@ -815,6 +815,59 @@ pub async fn delete_record(
     Ok(())
 }
 
+/// 导出会话全部图片到指定目录，返回导出数量
+#[tauri::command]
+pub async fn export_session_images(
+    state: State<'_, AppState>,
+    session_id: String,
+    target_dir: String,
+) -> Result<usize, AppError> {
+    let records = state.history.list(0, usize::MAX, &RecordFilterDto::default());
+    let dest = std::path::Path::new(&target_dir);
+    if !dest.is_dir() {
+        return Err(AppError::InvalidParam("目标目录不存在".into()));
+    }
+    let mut count = 0usize;
+    for rec in records.iter().filter(|r| r.session_id == session_id) {
+        for (i, img) in rec
+            .results
+            .iter()
+            .filter(|i| i.status == ImageStatus::Ok)
+            .enumerate()
+        {
+            let Some(local) = &img.local_path else { continue };
+            let src = std::path::Path::new(local);
+            if !src.exists() {
+                continue;
+            }
+            let ext = src
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("jpg");
+            // 文件名：标题_时间戳_序号.扩展名（清理非法字符）
+            let safe_title: String = rec
+                .title
+                .chars()
+                .take(16)
+                .map(|c| if "\\/:*?\"<>|".contains(c) { '_' } else { c })
+                .collect();
+            let name = format!("{}_{}_{}.{}", safe_title, rec.created_at, i + 1, ext);
+            std::fs::copy(src, dest.join(name))
+                .map_err(|e| AppError::Io(e.to_string()))?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
+/// 会话聚合列表（侧边栏用）
+#[tauri::command]
+pub async fn list_sessions(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::models::SessionSummary>, AppError> {
+    Ok(state.history.list_sessions())
+}
+
 #[tauri::command]
 pub async fn delete_session(
     state: State<'_, AppState>,

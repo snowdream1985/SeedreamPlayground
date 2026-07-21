@@ -125,9 +125,10 @@ async function cancel(): Promise<void> {
   }
 }
 
-function onKeydown(e: KeyboardEvent): void {
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-    e.preventDefault();
+function onKeydown(e: Event): void {
+  const ke = e as KeyboardEvent;
+  if ((ke.ctrlKey || ke.metaKey) && ke.key === "Enter") {
+    ke.preventDefault();
     void send();
   }
 }

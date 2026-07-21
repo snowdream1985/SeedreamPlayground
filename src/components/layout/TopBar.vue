@@ -3,7 +3,7 @@
  * 顶栏：Logo、模型切换、模型参数按钮、收藏过滤、模型/日期筛选、设置入口。
  */
 import { computed } from "vue";
-import { Setting } from "@element-plus/icons-vue";
+import { Setting, Sunny, Moon } from "@element-plus/icons-vue";
 import { MODEL_CAPS } from "@/constants/models";
 import { useRecordsStore } from "@/stores/records";
 import { useUiStore } from "@/stores/ui";
@@ -78,7 +78,6 @@ const dateRangeValue = computed({
       clearable
       @change="onFilterChange"
     >
-      <el-option label="图片模型筛选-全部" :value="undefined" />
       <el-option
         v-for="opt in modelOptions"
         :key="opt.value"
@@ -99,6 +98,18 @@ const dateRangeValue = computed({
       class="w-64"
       clearable
     />
+
+    <!-- 深色模式切换 -->
+    <el-button
+      circle
+      :title="ui.darkMode ? '切换为浅色模式' : '切换为深色模式'"
+      @click="ui.toggleDark()"
+    >
+      <el-icon>
+        <Sunny v-if="ui.darkMode" />
+        <Moon v-else />
+      </el-icon>
+    </el-button>
 
     <!-- 设置入口 -->
     <el-button circle title="设置" @click="ui.openSettings()">

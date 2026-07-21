@@ -16,6 +16,7 @@ import { openUrl } from "@/services/tauri";
 import { useUiStore } from "@/stores/ui";
 import AspectRatioGrid from "@/components/params/AspectRatioGrid.vue";
 import SizeInputs from "@/components/params/SizeInputs.vue";
+import PromptTemplates from "./PromptTemplates.vue";
 import type { AspectRatio, SequentialMode, SizeTier } from "@/types/models";
 
 const ui = useUiStore();
@@ -160,6 +161,9 @@ const maxImagesMax = computed(() => Math.max(1, 15 - ui.draftRefImages.length));
         </p>
       </div>
     </el-popover>
+
+    <!-- 提示词模板 -->
+    <PromptTemplates />
   </div>
 </template>
 

@@ -12,6 +12,7 @@ import type {
   ModelId,
   RecordFilter,
   ResultImage,
+  SessionSummary,
 } from "@/types/models";
 import type {
   GenerationCancelledPayload,
@@ -40,10 +41,14 @@ export const useRecordsStore = defineStore("records", () => {
   /** 进行中的 request_id → record_id（事件路由） */
   const activeRequests = new Map<string, string>();
 
+  /** 会话过滤（后端分页时也生效） */
+  const sessionFilter = ref<string | null>(null);
+
   const currentFilter = computed<RecordFilter>(() => ({
     onlyFavorites: onlyFavorites.value,
     model: modelFilter.value,
     dateRange: dateRangeFilter.value,
+    sessionId: sessionFilter.value,
   }));
 
   /** 记录所属会话 ID（兼容旧数据：无 sessionId 时用记录自身 id） */
@@ -51,18 +56,16 @@ export const useRecordsStore = defineStore("records", () => {
     return r.sessionId || r.id;
   }
 
-  /** 会话列表：按 sessionId 分组，每组取最新一条记录作为会话代表 */
-  const sessions = computed<GenerationRecord[]>(() => {
-    const map = new Map<string, GenerationRecord>();
-    for (const r of records.value) {
-      const sid = sessionIdOf(r);
-      const existing = map.get(sid);
-      if (!existing || r.createdAt > existing.createdAt) {
-        map.set(sid, r);
-      }
+  /** 会话聚合列表（后端全量，含记录数；本地事件后同步刷新） */
+  const summaries = ref<SessionSummary[]>([]);
+
+  async function loadSummaries(): Promise<void> {
+    try {
+      summaries.value = await tauri.listSessions();
+    } catch {
+      // 忽略，保持旧数据
     }
-    return Array.from(map.values()).sort((a, b) => b.createdAt - a.createdAt);
-  });
+  }
 
   /** 按会话 ID 过滤记录（null = 全部） */
   function filterBySession(sessionId: string | null): GenerationRecord[] {
@@ -104,6 +107,7 @@ export const useRecordsStore = defineStore("records", () => {
       const list = await tauri.listRecords(0, PAGE_SIZE, currentFilter.value);
       records.value = mergeWithLocal(list);
       hasMore.value = list.length >= PAGE_SIZE;
+      void loadSummaries();
     } finally {
       loading.value = false;
     }
@@ -178,6 +182,7 @@ export const useRecordsStore = defineStore("records", () => {
   function applyStarted(p: GenerationStartedPayload): void {
     activeRequests.set(p.requestId, p.record.id);
     upsertLocal(p.record);
+    void loadSummaries();
   }
 
   function applyProgress(p: GenerationProgressPayload): void {
@@ -222,9 +227,21 @@ export const useRecordsStore = defineStore("records", () => {
     }
   }
 
+  /** 窗口不可见时发送系统通知（生成完成） */
+  function notifyDone(rec: GenerationRecord): void {
+    if (!document.hidden) return;
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const okCount = rec.results.filter((i) => i.status === "ok").length;
+    new Notification("图片生成完成", {
+      body: `${rec.title || rec.prompt.slice(0, 30)} · ${okCount} 张图片`,
+    });
+  }
+
   function applyCompleted(p: GenerationCompletedPayload): void {
     activeRequests.delete(p.requestId);
     upsertLocal(p.record);
+    notifyDone(p.record);
+    void loadSummaries();
   }
 
   function applyFailed(p: GenerationFailedPayload): void {
@@ -233,7 +250,9 @@ export const useRecordsStore = defineStore("records", () => {
     if (rec) {
       rec.status = "failed";
       rec.error = p.error;
+      cleanupIfEmpty(rec);
     }
+    void loadSummaries();
   }
 
   function applyCancelled(p: GenerationCancelledPayload): void {
@@ -241,7 +260,18 @@ export const useRecordsStore = defineStore("records", () => {
     const rec = findRecordSafe(p.recordId);
     if (rec) {
       rec.status = "cancelled";
+      cleanupIfEmpty(rec);
     }
+    void loadSummaries();
+  }
+
+  /** 空会话清理：失败/取消且无任何成功图的记录自动移除 */
+  function cleanupIfEmpty(rec: GenerationRecord): void {
+    const hasOk = rec.results.some((i) => i.status === "ok");
+    if (hasOk) return;
+    records.value = records.value.filter((r) => r.id !== rec.id);
+    void tauri.deleteRecord(rec.id).catch(() => {});
+    void loadSummaries();
   }
 
   function findRecordSafe(recordId: string): GenerationRecord | undefined {
@@ -267,6 +297,7 @@ export const useRecordsStore = defineStore("records", () => {
   async function remove(recordId: string): Promise<void> {
     await tauri.deleteRecord(recordId);
     records.value = records.value.filter((r) => r.id !== recordId);
+    void loadSummaries();
   }
 
   async function rename(recordId: string, title: string): Promise<void> {
@@ -286,6 +317,7 @@ export const useRecordsStore = defineStore("records", () => {
   async function removeSession(sessionId: string): Promise<void> {
     await tauri.deleteSession(sessionId);
     records.value = records.value.filter((r) => sessionIdOf(r) !== sessionId);
+    void loadSummaries();
   }
 
   /** 重命名整个会话 */
@@ -295,6 +327,7 @@ export const useRecordsStore = defineStore("records", () => {
     targets.forEach((r) => (r.title = title)); // 乐观更新
     try {
       await tauri.renameSession(sessionId, title);
+      void loadSummaries();
     } catch (e) {
       targets.forEach((r, i) => (r.title = oldTitles[i])); // 回滚
       throw e;
@@ -317,7 +350,8 @@ export const useRecordsStore = defineStore("records", () => {
   return {
     records,
     visibleRecords,
-    sessions,
+    summaries,
+    sessionFilter,
     loading,
     hasMore,
     onlyFavorites,

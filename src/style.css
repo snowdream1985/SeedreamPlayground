@@ -64,3 +64,68 @@ body,
 .el-popper.is-light {
   border-radius: 10px;
 }
+
+/* ===== 深色模式（html.dark） ===== */
+html.dark {
+  color-scheme: dark;
+  background-color: #16181d;
+  color: #e5e7eb;
+}
+html.dark body,
+html.dark #app {
+  background-color: #16181d;
+  color: #e5e7eb;
+}
+
+/* 覆盖常用浅色 Tailwind 类（集中处理，避免逐组件改造） */
+html.dark .bg-white {
+  background-color: #1f222a !important;
+}
+html.dark .bg-gray-50 {
+  background-color: #16181d !important;
+}
+html.dark .bg-gray-100 {
+  background-color: #262a33 !important;
+}
+html.dark .hover\:bg-gray-50:hover {
+  background-color: #262a33 !important;
+}
+html.dark .border-gray-100,
+html.dark .border-gray-200,
+html.dark .border-gray-300 {
+  border-color: #333845 !important;
+}
+html.dark .text-gray-800,
+html.dark .text-gray-700 {
+  color: #e5e7eb !important;
+}
+html.dark .text-gray-600 {
+  color: #b6bcc8 !important;
+}
+html.dark .text-gray-500,
+html.dark .text-gray-400 {
+  color: #8b93a1 !important;
+}
+html.dark .text-gray-300 {
+  color: #5c6470 !important;
+}
+html.dark .bg-brand-50 {
+  background-color: rgba(59, 99, 246, 0.14) !important;
+}
+html.dark .shadow-lg,
+html.dark .shadow-md,
+html.dark .shadow {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5) !important;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #3a404d;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #4a5160;
+}
+
+/* Element Plus 深色变量生效范围 */
+html.dark .el-drawer,
+html.dark .el-message-box {
+  --el-bg-color: #1f222a;
+}
