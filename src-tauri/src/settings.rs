@@ -61,6 +61,22 @@ impl SettingsRepo {
             s.save_dir = input.save_dir.clone().filter(|d| !d.trim().is_empty());
             s.default_stream = input.default_stream;
             s.default_format = input.default_format;
+            // API 地址与模型 ID：空串回退默认
+            s.api_endpoint = if input.api_endpoint.trim().is_empty() {
+                crate::models::DEFAULT_API_ENDPOINT.to_string()
+            } else {
+                input.api_endpoint.trim().to_string()
+            };
+            s.model_pro = if input.model_pro.trim().is_empty() {
+                crate::models::ModelId::Pro.default_model_name().to_string()
+            } else {
+                input.model_pro.trim().to_string()
+            };
+            s.model_lite = if input.model_lite.trim().is_empty() {
+                crate::models::ModelId::Lite.default_model_name().to_string()
+            } else {
+                input.model_lite.trim().to_string()
+            };
             Self::persist(&self.path, &s)?;
         }
         Ok(self.dto())

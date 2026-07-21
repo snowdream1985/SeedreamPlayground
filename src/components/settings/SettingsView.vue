@@ -8,7 +8,12 @@ import { ArrowLeft, FolderOpened, View, Hide } from "@element-plus/icons-vue";
 import { useSettingsStore } from "@/stores/settings";
 import { useUiStore } from "@/stores/ui";
 import * as tauri from "@/services/tauri";
-import type { OutputFormat } from "@/types/models";
+import {
+  DEFAULT_API_ENDPOINT,
+  DEFAULT_MODEL_LITE,
+  DEFAULT_MODEL_PRO,
+  type OutputFormat,
+} from "@/types/models";
 
 const settings = useSettingsStore();
 const ui = useUiStore();
@@ -17,6 +22,9 @@ const apiKey = ref("");
 const saveDir = ref<string | null>(null);
 const defaultStream = ref(true);
 const defaultFormat = ref<OutputFormat>("jpeg");
+const apiEndpoint = ref(DEFAULT_API_ENDPOINT);
+const modelPro = ref(DEFAULT_MODEL_PRO);
+const modelLite = ref(DEFAULT_MODEL_LITE);
 
 const showKey = ref(false);
 const validating = ref(false);
@@ -28,6 +36,9 @@ onMounted(async () => {
   saveDir.value = settings.settings.saveDir;
   defaultStream.value = settings.settings.defaultStream;
   defaultFormat.value = settings.settings.defaultFormat;
+  apiEndpoint.value = settings.settings.apiEndpoint || DEFAULT_API_ENDPOINT;
+  modelPro.value = settings.settings.modelPro || DEFAULT_MODEL_PRO;
+  modelLite.value = settings.settings.modelLite || DEFAULT_MODEL_LITE;
   apiKey.value = "";
   keyValid.value = null;
 });
@@ -41,7 +52,7 @@ async function onValidate(): Promise<void> {
   validating.value = true;
   keyValid.value = null;
   try {
-    const ok = await settings.validateKey(key);
+    const ok = await settings.validateKey(key, apiEndpoint.value.trim() || undefined);
     keyValid.value = ok;
     if (ok) ElMessage.success("API Key 校验通过");
     else ElMessage.error("API Key 无效或已过期（鉴权失败）");
@@ -79,6 +90,9 @@ async function onSave(): Promise<void> {
       saveDir: saveDir.value,
       defaultStream: defaultStream.value,
       defaultFormat: defaultFormat.value,
+      apiEndpoint: apiEndpoint.value.trim() || DEFAULT_API_ENDPOINT,
+      modelPro: modelPro.value.trim() || DEFAULT_MODEL_PRO,
+      modelLite: modelLite.value.trim() || DEFAULT_MODEL_LITE,
     });
     apiKey.value = "";
     keyValid.value = null;
@@ -131,6 +145,33 @@ async function onSave(): Promise<void> {
           </div>
           <p v-if="keyValid === true" class="mt-1.5 text-xs text-emerald-600">✓ 校验通过</p>
           <p v-else-if="keyValid === false" class="mt-1.5 text-xs text-red-500">✗ 校验失败</p>
+        </section>
+
+        <!-- API 地址 -->
+        <section>
+          <h2 class="set-title">API 地址</h2>
+          <p class="set-desc">图片生成接口地址，默认为火山方舟（北京）正式地址。</p>
+          <el-input
+            v-model="apiEndpoint"
+            :placeholder="DEFAULT_API_ENDPOINT"
+            class="w-full"
+          />
+        </section>
+
+        <!-- 模型名 -->
+        <section>
+          <h2 class="set-title">模型 ID</h2>
+          <p class="set-desc">实际请求使用的模型 ID，留空则回退默认值。</p>
+          <div class="flex flex-col gap-2.5">
+            <div>
+              <label class="model-label">pro 模型</label>
+              <el-input v-model="modelPro" :placeholder="DEFAULT_MODEL_PRO" />
+            </div>
+            <div>
+              <label class="model-label">lite 模型</label>
+              <el-input v-model="modelLite" :placeholder="DEFAULT_MODEL_LITE" />
+            </div>
+          </div>
         </section>
 
         <!-- 保存目录 -->
@@ -193,5 +234,11 @@ async function onSave(): Promise<void> {
   font-size: 12px;
   color: #9ca3af;
   margin-bottom: 8px;
+}
+.model-label {
+  display: block;
+  font-size: 12px;
+  color: #6b7280;
+  margin-bottom: 4px;
 }
 </style>

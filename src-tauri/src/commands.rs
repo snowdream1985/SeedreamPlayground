@@ -8,7 +8,7 @@ use parking_lot::Mutex;
 use tauri::{AppHandle, State};
 use tokio::task::AbortHandle;
 
-use crate::ark_api::{self, ArkStreamEvent};
+use crate::ark_api::{self, ApiOverrides, ArkStreamEvent};
 use crate::downloader;
 use crate::error::AppError;
 use crate::events;
@@ -103,6 +103,16 @@ fn require_config(state: &AppState) -> Result<(String, String), AppError> {
     Ok((api_key, save_dir))
 }
 
+/// 从当前设置构造 API 覆盖配置（endpoint + 模型 ID）
+fn current_overrides(state: &AppState) -> ApiOverrides {
+    let s = state.settings.get();
+    ApiOverrides {
+        endpoint: Some(s.api_endpoint),
+        model_pro: Some(s.model_pro),
+        model_lite: Some(s.model_lite),
+    }
+}
+
 /// 构造占位记录（status=generating）
 fn build_placeholder_record(request_id: &str, params: &GenerateParamsDto) -> GenerationRecord {
     // 预估结果占位：pro 固定 1 张；lite 组图按 maxImages、否则 1 张
@@ -159,8 +169,13 @@ pub async fn save_settings(
 pub async fn validate_api_key(
     state: State<'_, AppState>,
     api_key: String,
+    endpoint: Option<String>,
 ) -> Result<bool, AppError> {
-    ark_api::validate_api_key(&state.http, api_key.trim()).await
+    let mut overrides = current_overrides(&state);
+    if let Some(e) = endpoint.filter(|e| !e.trim().is_empty()) {
+        overrides.endpoint = Some(e);
+    }
+    ark_api::validate_api_key(&state.http, api_key.trim(), &overrides).await
 }
 
 #[tauri::command]
@@ -186,6 +201,7 @@ pub async fn generate(
 ) -> Result<String, AppError> {
     validate_params(&params)?;
     let (api_key, save_dir) = require_config(&state)?;
+    let overrides = current_overrides(&state);
 
     let request_id = uuid::Uuid::new_v4().to_string();
     let record = build_placeholder_record(&request_id, &params);
@@ -202,7 +218,7 @@ pub async fn generate(
     let tasks = state.tasks.clone();
     let rid = request_id.clone();
     let handle = tauri::async_runtime::spawn(async move {
-        run_non_stream(app2, http, history, tasks, rid, api_key, save_dir, params).await;
+        run_non_stream(app2, http, history, tasks, rid, api_key, save_dir, params, overrides).await;
     });
     // tauri JoinHandle.inner() → tokio JoinHandle.abort_handle()
     state
@@ -221,9 +237,10 @@ async fn run_non_stream(
     api_key: String,
     save_dir: String,
     params: GenerateParamsDto,
+    overrides: ApiOverrides,
 ) {
     let started_at = now_ms();
-    let result = ark_api::generate(&http, &api_key, &params).await;
+    let result = ark_api::generate(&http, &api_key, &params, &overrides).await;
     let api_elapsed = now_ms() - started_at;
 
     match result {
@@ -402,6 +419,7 @@ pub async fn generate_stream(
         return Err(AppError::InvalidParam("当前模型不支持流式输出".into()));
     }
     let (api_key, save_dir) = require_config(&state)?;
+    let overrides = current_overrides(&state);
 
     let request_id = uuid::Uuid::new_v4().to_string();
     let record = build_placeholder_record(&request_id, &params);
@@ -418,7 +436,7 @@ pub async fn generate_stream(
     let tasks = state.tasks.clone();
     let rid = request_id.clone();
     let handle = tauri::async_runtime::spawn(async move {
-        run_stream(app2, http, history, tasks, rid, api_key, save_dir, params).await;
+        run_stream(app2, http, history, tasks, rid, api_key, save_dir, params, overrides).await;
     });
     state
         .tasks
@@ -436,6 +454,7 @@ async fn run_stream(
     api_key: String,
     save_dir: String,
     params: GenerateParamsDto,
+    overrides: ApiOverrides,
 ) {
     use tokio::sync::mpsc;
 
@@ -446,7 +465,7 @@ async fn run_stream(
     let http_api = http.clone();
     let params_api = params.clone();
     let api_handle = tauri::async_runtime::spawn(async move {
-        ark_api::generate_stream(&http_api, &api_key, &params_api, move |evt| {
+        ark_api::generate_stream(&http_api, &api_key, &params_api, &overrides, move |evt| {
             let _ = tx.send(evt);
         })
         .await

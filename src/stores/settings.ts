@@ -4,7 +4,13 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import * as tauri from "@/services/tauri";
-import type { AppSettings, SaveSettingsInput } from "@/types/models";
+import {
+  DEFAULT_API_ENDPOINT,
+  DEFAULT_MODEL_LITE,
+  DEFAULT_MODEL_PRO,
+  type AppSettings,
+  type SaveSettingsInput,
+} from "@/types/models";
 
 export const useSettingsStore = defineStore("settings", () => {
   const settings = ref<AppSettings>({
@@ -12,6 +18,9 @@ export const useSettingsStore = defineStore("settings", () => {
     saveDir: null,
     defaultStream: true,
     defaultFormat: "jpeg",
+    apiEndpoint: DEFAULT_API_ENDPOINT,
+    modelPro: DEFAULT_MODEL_PRO,
+    modelLite: DEFAULT_MODEL_LITE,
   });
   const loaded = ref(false);
 
@@ -31,8 +40,8 @@ export const useSettingsStore = defineStore("settings", () => {
     settings.value = await tauri.saveSettings(input);
   }
 
-  async function validateKey(apiKey: string): Promise<boolean> {
-    return tauri.validateApiKey(apiKey);
+  async function validateKey(apiKey: string, endpoint?: string): Promise<boolean> {
+    return tauri.validateApiKey(apiKey, endpoint);
   }
 
   async function chooseSaveDir(): Promise<string | null> {

@@ -131,6 +131,12 @@ export interface AppSettings {
   /** lite 流式默认开 */
   defaultStream: boolean;
   defaultFormat: OutputFormat;
+  /** 图片生成 API 地址 */
+  apiEndpoint: string;
+  /** pro 模型 ID */
+  modelPro: string;
+  /** lite 模型 ID */
+  modelLite: string;
 }
 
 /** 保存设置的输入（apiKey 为空串表示不修改） */
@@ -139,7 +145,18 @@ export interface SaveSettingsInput {
   saveDir: string | null;
   defaultStream: boolean;
   defaultFormat: OutputFormat;
+  apiEndpoint: string;
+  modelPro: string;
+  modelLite: string;
 }
+
+/** 默认方舟图片生成 API 地址 */
+export const DEFAULT_API_ENDPOINT =
+  "https://ark.cn-beijing.volces.com/api/v3/images/generations";
+/** 默认 pro 模型 ID */
+export const DEFAULT_MODEL_PRO = "doubao-seedream-5-0-pro-260628";
+/** 默认 lite 模型 ID */
+export const DEFAULT_MODEL_LITE = "doubao-seedream-5-0-260128";
 
 // ===== 历史过滤 =====
 export interface RecordFilter {

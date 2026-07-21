@@ -13,10 +13,11 @@ pub enum ModelId {
 }
 
 impl ModelId {
-    pub fn as_str(&self) -> &'static str {
+    /// 默认 API 模型 ID（设置页可覆盖）
+    pub fn default_model_name(&self) -> &'static str {
         match self {
-            ModelId::Pro => "doubao-seedream-5-0-pro",
-            ModelId::Lite => "doubao-seedream-5-0-lite",
+            ModelId::Pro => "doubao-seedream-5-0-pro-260628",
+            ModelId::Lite => "doubao-seedream-5-0-260128",
         }
     }
     /// 总像素闭区间
@@ -215,8 +216,12 @@ pub struct GenerationRecord {
 
 // ===== 设置 =====
 
+/// 默认方舟图片生成 API 地址（设置页可覆盖）
+pub const DEFAULT_API_ENDPOINT: &str =
+    "https://ark.cn-beijing.volces.com/api/v3/images/generations";
+
 /// Rust 内部完整设置（含 apiKey，不直接回传前端）
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub api_key: String,
@@ -225,6 +230,29 @@ pub struct Settings {
     pub default_stream: bool,
     #[serde(default = "default_format")]
     pub default_format: OutputFormat,
+    /// 图片生成 API 地址
+    #[serde(default = "default_api_endpoint")]
+    pub api_endpoint: String,
+    /// pro 模型 ID
+    #[serde(default = "default_model_pro")]
+    pub model_pro: String,
+    /// lite 模型 ID
+    #[serde(default = "default_model_lite")]
+    pub model_lite: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            api_key: String::new(),
+            save_dir: None,
+            default_stream: true,
+            default_format: OutputFormat::Jpeg,
+            api_endpoint: default_api_endpoint(),
+            model_pro: default_model_pro(),
+            model_lite: default_model_lite(),
+        }
+    }
 }
 
 fn default_true() -> bool {
@@ -232,6 +260,15 @@ fn default_true() -> bool {
 }
 fn default_format() -> OutputFormat {
     OutputFormat::Jpeg
+}
+fn default_api_endpoint() -> String {
+    DEFAULT_API_ENDPOINT.to_string()
+}
+fn default_model_pro() -> String {
+    ModelId::Pro.default_model_name().to_string()
+}
+fn default_model_lite() -> String {
+    ModelId::Lite.default_model_name().to_string()
 }
 
 /// 回传前端的脱敏设置
@@ -242,6 +279,9 @@ pub struct AppSettingsDto {
     pub save_dir: Option<String>,
     pub default_stream: bool,
     pub default_format: OutputFormat,
+    pub api_endpoint: String,
+    pub model_pro: String,
+    pub model_lite: String,
 }
 
 impl From<&Settings> for AppSettingsDto {
@@ -251,6 +291,9 @@ impl From<&Settings> for AppSettingsDto {
             save_dir: s.save_dir.clone(),
             default_stream: s.default_stream,
             default_format: s.default_format,
+            api_endpoint: s.api_endpoint.clone(),
+            model_pro: s.model_pro.clone(),
+            model_lite: s.model_lite.clone(),
         }
     }
 }
@@ -265,6 +308,12 @@ pub struct SaveSettingsInput {
     pub default_stream: bool,
     #[serde(default = "default_format")]
     pub default_format: OutputFormat,
+    #[serde(default = "default_api_endpoint")]
+    pub api_endpoint: String,
+    #[serde(default = "default_model_pro")]
+    pub model_pro: String,
+    #[serde(default = "default_model_lite")]
+    pub model_lite: String,
 }
 
 impl Default for SaveSettingsInput {
@@ -274,6 +323,9 @@ impl Default for SaveSettingsInput {
             save_dir: None,
             default_stream: true,
             default_format: OutputFormat::Jpeg,
+            api_endpoint: default_api_endpoint(),
+            model_pro: default_model_pro(),
+            model_lite: default_model_lite(),
         }
     }
 }

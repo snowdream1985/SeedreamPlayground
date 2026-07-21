@@ -20,8 +20,8 @@ export async function saveSettings(input: SaveSettingsInput): Promise<AppSetting
   return invoke<AppSettings>("save_settings", { input });
 }
 
-export async function validateApiKey(apiKey: string): Promise<boolean> {
-  return invoke<boolean>("validate_api_key", { apiKey });
+export async function validateApiKey(apiKey: string, endpoint?: string): Promise<boolean> {
+  return invoke<boolean>("validate_api_key", { apiKey, endpoint: endpoint ?? null });
 }
 
 export async function pickDirectory(): Promise<string | null> {
