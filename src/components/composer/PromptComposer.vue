@@ -111,7 +111,7 @@ watch(
       activeRequestId.value = null;
     }
   },
-  { deep: false }
+  { deep: true }
 );
 
 async function cancel(): Promise<void> {
