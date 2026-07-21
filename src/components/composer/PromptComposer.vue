@@ -134,9 +134,15 @@ function onKeydown(e: KeyboardEvent): void {
 <template>
   <div ref="composerRef" class="shrink-0 bg-white border-t border-gray-200 px-4 pt-3 pb-2">
     <div class="max-w-4xl mx-auto">
-      <div class="flex items-end gap-3">
-        <!-- 参考图 -->
+      <!-- 参考图行（有参考图时显示） -->
+      <div v-if="ui.draftRefImages.length" class="mb-2">
         <RefImageUploader />
+      </div>
+
+      <!-- 输入行 -->
+      <div class="flex items-end gap-3">
+        <!-- 无参考图时显示添加按钮 -->
+        <RefImageUploader v-if="!ui.draftRefImages.length" />
 
         <!-- 文本框 -->
         <div class="flex-1">
@@ -144,7 +150,7 @@ function onKeydown(e: KeyboardEvent): void {
             v-model="prompt"
             type="textarea"
             :autosize="{ minRows: 2, maxRows: 6 }"
-            placeholder="结合图片，输入创意描述"
+            :placeholder="ui.draftRefImages.length ? '结合图片，输入创意描述' : '输入创意描述'"
             resize="none"
             @keydown="onKeydown"
           />
