@@ -73,7 +73,7 @@ const dateRangeValue = computed({
     <!-- 模型筛选 -->
     <el-select
       v-model="records.modelFilter"
-      class="w-64"
+      class="w-72"
       placeholder="模型筛选-全部"
       clearable
       @change="onFilterChange"
