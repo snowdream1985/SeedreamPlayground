@@ -15,11 +15,25 @@ const emit = defineEmits<{
   (e: "pickExample", example: ExampleItem): void;
 }>();
 
+const props = defineProps<{
+  /** 当前选中的会话 ID，null 表示显示全部 */
+  sessionId?: string | null;
+}>();
+
 const records = useRecordsStore();
 
 const listRef = ref<HTMLElement | null>(null);
+
+/** 根据会话过滤后的记录 */
+const displayRecords = computed(() => {
+  if (props.sessionId === undefined || props.sessionId === null) {
+    return records.visibleRecords;
+  }
+  return records.filterBySession(props.sessionId);
+});
+
 const isEmpty = computed(
-  () => !records.loading && records.visibleRecords.length === 0
+  () => !records.loading && displayRecords.value.length === 0
 );
 
 function onScroll(): void {
@@ -50,7 +64,7 @@ onBeforeUnmount(() => {
     <!-- 记录列表 -->
     <div v-else class="max-w-4xl mx-auto flex flex-col gap-4">
       <RecordCard
-        v-for="rec in records.visibleRecords"
+        v-for="rec in displayRecords"
         :key="rec.id"
         :record="rec"
         @preview="emit('preview', rec, $event)"

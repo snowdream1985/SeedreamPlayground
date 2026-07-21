@@ -45,6 +45,7 @@ pub fn run() {
             commands::list_records,
             commands::upsert_record,
             commands::delete_record,
+            commands::rename_record,
             commands::toggle_favorite,
             commands::download_image,
             commands::pick_ref_images,

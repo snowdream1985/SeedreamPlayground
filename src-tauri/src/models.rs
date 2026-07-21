@@ -212,6 +212,9 @@ pub struct GenerationRecord {
     pub download_elapsed_ms: Option<i64>,
     pub status: RecordStatus,
     pub error: Option<ErrorPayload>,
+    /// 会话标题，默认取 prompt 前20字
+    #[serde(default)]
+    pub title: String,
 }
 
 // ===== 设置 =====

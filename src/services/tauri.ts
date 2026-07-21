@@ -62,6 +62,10 @@ export async function deleteRecord(recordId: string): Promise<void> {
   return invoke<void>("delete_record", { recordId });
 }
 
+export async function renameRecord(recordId: string, title: string): Promise<void> {
+  return invoke<void>("rename_record", { recordId, title });
+}
+
 export async function toggleFavorite(
   recordId: string,
   imageId: string,

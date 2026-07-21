@@ -3,10 +3,11 @@
  * 根布局：currentView 切换 Main / Settings；无 vue-router。
  * 主界面三段式：顶栏 / 对话列表 / 底部输入区 + 页脚 + 参数抽屉 + 灯箱。
  */
-import { onBeforeUnmount, onMounted } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
 import TopBar from "@/components/layout/TopBar.vue";
 import StatusBar from "@/components/layout/StatusBar.vue";
+import SessionSidebar from "@/components/layout/SessionSidebar.vue";
 import RecordList from "@/components/chat/RecordList.vue";
 import PromptComposer from "@/components/composer/PromptComposer.vue";
 import ParamsDrawer from "@/components/params/ParamsDrawer.vue";
@@ -64,7 +65,13 @@ function onPickExample(ex: ExampleItem): void {
   ElMessage.success("示例已回填到输入区");
 }
 
-/** 重新生成：相同参数再次请求（沿用原 finalPrompt 组装逻辑） */
+/** 当前选中的会话过滤（null = 全部） */
+const selectedSessionId = ref<string | null>(null);
+
+function onSessionSelect(recordId: string | null): void {
+  selectedSessionId.value = recordId;
+}
+
 async function onRegenerate(record: GenerationRecord): Promise<void> {
   if (!settings.hasApiKey || !settings.saveDir) {
     ElMessage.warning("请先在设置页完成 API Key 与保存目录配置");
@@ -99,13 +106,19 @@ async function onRegenerate(record: GenerationRecord): Promise<void> {
     <!-- 主界面 -->
     <template v-else>
       <TopBar />
-      <RecordList
-        @preview="onPreview"
-        @regenerate="onRegenerate"
-        @pick-example="onPickExample"
-      />
-      <PromptComposer />
-      <StatusBar />
+      <div class="flex-1 flex overflow-hidden">
+        <SessionSidebar @select="onSessionSelect" />
+        <div class="flex-1 flex flex-col overflow-hidden">
+          <RecordList
+            :session-id="selectedSessionId"
+            @preview="onPreview"
+            @regenerate="onRegenerate"
+            @pick-example="onPickExample"
+          />
+          <PromptComposer />
+          <StatusBar />
+        </div>
+      </div>
       <ParamsDrawer />
     </template>
 

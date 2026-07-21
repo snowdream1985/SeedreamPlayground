@@ -118,6 +118,23 @@ impl HistoryRepo {
         removed
     }
 
+    /// 重命名记录标题
+    pub fn rename(&self, record_id: &str, title: &str) -> bool {
+        let ok = {
+            let mut records = self.records.write();
+            if let Some(rec) = records.iter_mut().find(|r| r.id == record_id) {
+                rec.title = title.to_string();
+                true
+            } else {
+                false
+            }
+        };
+        if ok {
+            self.schedule_save();
+        }
+        ok
+    }
+
     /// 单图收藏切换
     pub fn toggle_favorite(&self, record_id: &str, image_id: &str, favorite: bool) -> bool {
         let ok = {
@@ -206,6 +223,7 @@ mod tests {
             download_elapsed_ms: None,
             status: RecordStatus::Done,
             error: None,
+            title: "p".to_string(),
         }
     }
 

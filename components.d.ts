@@ -37,6 +37,7 @@ declare module 'vue' {
     RefImageUploader: typeof import('./src/components/composer/RefImageUploader.vue')['default']
     ResultImageGrid: typeof import('./src/components/chat/ResultImageGrid.vue')['default']
     SendButton: typeof import('./src/components/composer/SendButton.vue')['default']
+    SessionSidebar: typeof import('./src/components/layout/SessionSidebar.vue')['default']
     SettingsView: typeof import('./src/components/settings/SettingsView.vue')['default']
     SizeInputs: typeof import('./src/components/params/SizeInputs.vue')['default']
     StatusBar: typeof import('./src/components/layout/StatusBar.vue')['default']

@@ -121,6 +121,8 @@ export interface GenerationRecord {
   downloadElapsedMs: number | null;
   status: RecordStatus;
   error: RecordError | null;
+  /** 会话标题 */
+  title: string;
 }
 
 // ===== 设置 =====

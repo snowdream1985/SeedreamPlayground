@@ -46,6 +46,18 @@ export const useRecordsStore = defineStore("records", () => {
     date: dateFilter.value,
   }));
 
+  /** 按会话 ID 过滤记录（null = 全部） */
+  function filterBySession(sessionId: string | null): GenerationRecord[] {
+    return records.value.filter((r) => {
+      if (sessionId && r.id !== sessionId) return false;
+      if (modelFilter.value && r.model !== modelFilter.value) return false;
+      if (dateFilter.value && formatDateKey(r.createdAt) !== dateFilter.value)
+        return false;
+      if (onlyFavorites.value && !r.results.some((i) => i.favorite)) return false;
+      return true;
+    });
+  }
+
   /** 过滤后的可见记录（generating 记录始终显示，因为它们还没图） */
   const visibleRecords = computed<GenerationRecord[]>(() => {
     return records.value.filter((r) => {
@@ -235,6 +247,19 @@ export const useRecordsStore = defineStore("records", () => {
     records.value = records.value.filter((r) => r.id !== recordId);
   }
 
+  async function rename(recordId: string, title: string): Promise<void> {
+    const rec = records.value.find((r) => r.id === recordId);
+    if (!rec) return;
+    const oldTitle = rec.title;
+    rec.title = title; // 乐观更新
+    try {
+      await tauri.renameRecord(recordId, title);
+    } catch (e) {
+      rec.title = oldTitle; // 回滚
+      throw e;
+    }
+  }
+
   /** 取消生成 */
   async function cancel(requestId: string): Promise<void> {
     await tauri.cancelGenerate(requestId);
@@ -261,8 +286,10 @@ export const useRecordsStore = defineStore("records", () => {
     loadMore,
     initEvents,
     disposeEvents,
+    filterBySession,
     toggleFavoriteImage,
     remove,
+    rename,
     cancel,
     requestIdOf,
   };

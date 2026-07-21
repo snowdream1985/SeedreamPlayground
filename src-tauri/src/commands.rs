@@ -133,6 +133,7 @@ fn build_placeholder_record(request_id: &str, params: &GenerateParamsDto) -> Gen
     let results = (1..=expected)
         .map(|i| ResultImage::pending(format!("img-{}", i)))
         .collect();
+    let title = params.prompt.chars().take(20).collect::<String>();
     GenerationRecord {
         id: request_id.to_string(),
         created_at: chrono::Utc::now().timestamp_millis(),
@@ -147,6 +148,7 @@ fn build_placeholder_record(request_id: &str, params: &GenerateParamsDto) -> Gen
         download_elapsed_ms: None,
         status: RecordStatus::Generating,
         error: None,
+        title,
     }
 }
 
@@ -795,6 +797,19 @@ pub async fn delete_record(
 ) -> Result<(), AppError> {
     // 仅移除 JSON 记录，不删除本地图片文件
     state.history.delete(&record_id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn rename_record(
+    state: State<'_, AppState>,
+    record_id: String,
+    title: String,
+) -> Result<(), AppError> {
+    let ok = state.history.rename(&record_id, &title);
+    if !ok {
+        return Err(AppError::InvalidParam("记录不存在".into()));
+    }
     Ok(())
 }
 
