@@ -146,11 +146,12 @@ function onKeydown(e: KeyboardEvent): void {
         <!-- 无参考图时显示添加按钮 -->
         <RefImageUploader v-if="!ui.draftRefImages.length" />
 
-        <!-- 文本框 -->
+        <!-- 文本框（最小高度 96px，与参考图缩略图同高，内容多时可扩展） -->
         <div class="flex-1">
           <el-input
             v-model="prompt"
             type="textarea"
+            class="prompt-input"
             :autosize="{ minRows: 2, maxRows: 6 }"
             :placeholder="ui.draftRefImages.length ? '结合图片，输入创意描述' : '输入创意描述'"
             resize="none"
@@ -174,3 +175,9 @@ function onKeydown(e: KeyboardEvent): void {
     </div>
   </div>
 </template>
+
+<style scoped>
+.prompt-input :deep(textarea) {
+  min-height: 96px;
+}
+</style>
