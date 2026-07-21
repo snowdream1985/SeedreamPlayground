@@ -37,8 +37,7 @@ const dateValue = computed({
   <header class="flex items-center gap-3 px-4 h-14 bg-white border-b border-gray-200 shrink-0">
     <!-- Logo -->
     <div class="flex items-center gap-2 font-semibold text-base text-gray-800 select-none">
-      <span class="inline-block w-6 h-6 rounded-md bg-gradient-to-br from-brand-400 to-brand-700"></span>
-      AssistantManager
+      模型选择
     </div>
 
     <!-- 模型切换 -->
@@ -75,11 +74,11 @@ const dateValue = computed({
     <el-select
       v-model="records.modelFilter"
       class="w-44"
-      placeholder="图片模型-全部"
+      placeholder="模型筛选-全部"
       clearable
       @change="onFilterChange"
     >
-      <el-option label="图片模型-全部" :value="null" />
+      <el-option label="图片模型筛选-全部" :value="null" />
       <el-option
         v-for="opt in modelOptions"
         :key="opt.value"

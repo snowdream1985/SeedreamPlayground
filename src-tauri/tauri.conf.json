@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "AssistantManager - AI 图像创作台",
+        "title": "AI 图像创作台",
         "width": 1280,
         "height": 800,
         "minWidth": 960,

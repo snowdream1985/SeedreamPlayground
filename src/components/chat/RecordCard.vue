@@ -260,9 +260,6 @@ function onMoreCommand(cmd: string): void {
         </el-button>
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item command="regenerate">
-              <el-icon><Refresh /></el-icon>重新生成
-            </el-dropdown-item>
             <el-dropdown-item command="delete">
               <el-icon><Delete /></el-icon>删除记录
             </el-dropdown-item>
