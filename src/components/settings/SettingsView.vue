@@ -27,9 +27,7 @@ const modelPro = ref(DEFAULT_MODEL_PRO);
 const modelLite = ref(DEFAULT_MODEL_LITE);
 
 const showKey = ref(false);
-const validating = ref(false);
 const saving = ref(false);
-const keyValid = ref<boolean | null>(null);
 
 onMounted(async () => {
   if (!settings.loaded) await settings.load();
@@ -40,29 +38,7 @@ onMounted(async () => {
   modelPro.value = settings.settings.modelPro || DEFAULT_MODEL_PRO;
   modelLite.value = settings.settings.modelLite || DEFAULT_MODEL_LITE;
   apiKey.value = "";
-  keyValid.value = null;
 });
-
-async function onValidate(): Promise<void> {
-  const key = apiKey.value.trim();
-  if (!key) {
-    ElMessage.warning("请先输入 API Key");
-    return;
-  }
-  validating.value = true;
-  keyValid.value = null;
-  try {
-    const ok = await settings.validateKey(key, apiEndpoint.value.trim() || undefined);
-    keyValid.value = ok;
-    if (ok) ElMessage.success("API Key 校验通过");
-    else ElMessage.error("API Key 无效或已过期（鉴权失败）");
-  } catch (e) {
-    keyValid.value = null;
-    ElMessage.warning(`校验请求失败：${String(e)}`);
-  } finally {
-    validating.value = false;
-  }
-}
 
 async function onPickDir(): Promise<void> {
   try {
@@ -94,9 +70,8 @@ async function onSave(): Promise<void> {
       modelPro: modelPro.value.trim() || DEFAULT_MODEL_PRO,
       modelLite: modelLite.value.trim() || DEFAULT_MODEL_LITE,
     });
-    apiKey.value = "";
-    keyValid.value = null;
-    ElMessage.success("设置已保存");
+  apiKey.value = "";
+  ElMessage.success("设置已保存");
     ui.openMain();
   } catch (e) {
     ElMessage.error(`保存失败：${String(e)}`);
@@ -141,10 +116,7 @@ async function onSave(): Promise<void> {
                 </button>
               </template>
             </el-input>
-            <el-button :loading="validating" @click="onValidate">校验</el-button>
           </div>
-          <p v-if="keyValid === true" class="mt-1.5 text-xs text-emerald-600">✓ 校验通过</p>
-          <p v-else-if="keyValid === false" class="mt-1.5 text-xs text-red-500">✗ 校验失败</p>
         </section>
 
         <!-- API 地址 -->

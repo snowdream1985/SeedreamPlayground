@@ -18,6 +18,8 @@ const emit = defineEmits<{
 const props = defineProps<{
   /** 当前选中的会话 ID，null 表示显示全部 */
   sessionId?: string | null;
+  /** 是否为新建会话模式（显示空白创作界面） */
+  newSession?: boolean;
 }>();
 
 const records = useRecordsStore();
@@ -32,8 +34,9 @@ const displayRecords = computed(() => {
   return records.filterBySession(props.sessionId);
 });
 
+/** 新建会话模式下始终显示空态 */
 const isEmpty = computed(
-  () => !records.loading && displayRecords.value.length === 0
+  () => props.newSession || (!records.loading && displayRecords.value.length === 0)
 );
 
 function onScroll(): void {

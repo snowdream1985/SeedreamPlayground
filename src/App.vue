@@ -65,15 +65,22 @@ function onPickExample(ex: ExampleItem): void {
   ElMessage.success("示例已回填到输入区");
 }
 
-/** 当前选中的会话过滤（null = 全部） */
+/** 当前选中的会话过滤（null = 全部，"new" = 新建会话模式） */
 const selectedSessionId = ref<string | null>(null);
+/** 是否为新建会话模式（右侧空白创作界面） */
+const isNewSessionMode = ref(false);
 const promptComposerRef = ref<{ scrollIntoView: () => void } | null>(null);
 
 function onSessionSelect(recordId: string | null): void {
   selectedSessionId.value = recordId;
+  isNewSessionMode.value = false;
+  ui.switchSession(recordId);
 }
 
 function onNewSession(): void {
+  selectedSessionId.value = null;
+  isNewSessionMode.value = true;
+  ui.newSession();
   // 滚动到底部输入区，方便用户直接开始创作
   promptComposerRef.value?.scrollIntoView();
 }
@@ -117,6 +124,7 @@ async function onRegenerate(record: GenerationRecord): Promise<void> {
         <div class="flex-1 flex flex-col overflow-hidden">
           <RecordList
             :session-id="selectedSessionId"
+            :new-session="isNewSessionMode"
             @preview="onPreview"
             @regenerate="onRegenerate"
             @pick-example="onPickExample"

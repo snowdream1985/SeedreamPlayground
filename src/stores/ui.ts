@@ -47,6 +47,11 @@ export const useUiStore = defineStore("ui", () => {
   /** 参考图草稿（本地绝对路径） */
   const draftRefImages = ref<string[]>([]);
 
+  /** 每个会话的独立草稿缓存：sessionId → { draft, draftRefImages } */
+  const sessionDrafts = ref<Map<string, { draft: GenerateParams; draftRefImages: string[] }>>(new Map());
+  /** 当前激活的会话 ID（null = 新建/全部） */
+  const activeSessionId = ref<string | null>(null);
+
   /** 灯箱 */
   const lightbox = ref<LightboxState | null>(null);
 
@@ -113,6 +118,45 @@ export const useUiStore = defineStore("ui", () => {
     draftRefImages.value = [];
   }
 
+  /** 保存当前草稿到会话缓存 */
+  function saveSessionDraft(sessionId: string | null): void {
+    if (sessionId) {
+      sessionDrafts.value.set(sessionId, {
+        draft: JSON.parse(JSON.stringify(draft.value)),
+        draftRefImages: [...draftRefImages.value],
+      });
+    }
+  }
+
+  /** 切换到指定会话，恢复其草稿参数 */
+  function switchSession(sessionId: string | null): void {
+    // 保存当前会话草稿
+    saveSessionDraft(activeSessionId.value);
+
+    activeSessionId.value = sessionId;
+
+    if (sessionId && sessionDrafts.value.has(sessionId)) {
+      // 恢复该会话的草稿
+      const saved = sessionDrafts.value.get(sessionId)!;
+      draft.value = JSON.parse(JSON.stringify(saved.draft));
+      draftRefImages.value = [...saved.draftRefImages];
+      currentModel.value = saved.draft.model;
+      localStorage.setItem(LS_LAST_MODEL, saved.draft.model);
+    } else {
+      // 新会话，重置为默认草稿
+      draft.value = defaultDraft(currentModel.value);
+      draftRefImages.value = [];
+    }
+  }
+
+  /** 新建会话：清空草稿并聚焦 */
+  function newSession(): void {
+    saveSessionDraft(activeSessionId.value);
+    activeSessionId.value = null;
+    draft.value = defaultDraft(currentModel.value);
+    draftRefImages.value = [];
+  }
+
   return {
     currentView,
     drawerOpen,
@@ -130,5 +174,9 @@ export const useUiStore = defineStore("ui", () => {
     closeLightbox,
     fillFromRecord,
     resetDraft,
+    activeSessionId,
+    switchSession,
+    newSession,
+    saveSessionDraft,
   };
 });

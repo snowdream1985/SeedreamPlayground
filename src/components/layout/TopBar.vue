@@ -43,7 +43,7 @@ const dateRangeValue = computed({
     <!-- 模型切换 -->
     <el-select
       :model-value="ui.currentModel"
-      class="w-64 ml-2"
+      class="w-80 ml-2"
       size="default"
       @change="onModelChange"
     >
@@ -73,12 +73,12 @@ const dateRangeValue = computed({
     <!-- 模型筛选 -->
     <el-select
       v-model="records.modelFilter"
-      class="w-44"
+      class="w-64"
       placeholder="模型筛选-全部"
       clearable
       @change="onFilterChange"
     >
-      <el-option label="图片模型筛选-全部" :value="null" />
+      <el-option label="图片模型筛选-全部" :value="undefined" />
       <el-option
         v-for="opt in modelOptions"
         :key="opt.value"
@@ -95,7 +95,8 @@ const dateRangeValue = computed({
       start-placeholder="开始日期"
       end-placeholder="结束日期"
       value-format="YYYY-MM-DD"
-      class="w-56"
+      format="YYYY年MM月DD日"
+      class="w-64"
       clearable
     />
 

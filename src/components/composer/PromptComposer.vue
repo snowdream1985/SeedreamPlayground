@@ -143,7 +143,7 @@ function onKeydown(e: KeyboardEvent): void {
           <el-input
             v-model="prompt"
             type="textarea"
-            :autosize="{ minRows: 1, maxRows: 6 }"
+            :autosize="{ minRows: 2, maxRows: 6 }"
             placeholder="结合图片，输入创意描述"
             resize="none"
             @keydown="onKeydown"
