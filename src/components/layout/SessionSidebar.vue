@@ -4,7 +4,7 @@
  */
 import { computed, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Plus, Edit, Delete, ChatDotRound, FolderOpened } from "@element-plus/icons-vue";
+import { Plus, Edit, Delete, ChatDotRound, FolderOpened, MoreFilled } from "@element-plus/icons-vue";
 import { useRecordsStore } from "@/stores/records";
 import { formatTime } from "@/utils/format";
 import * as tauri from "@/services/tauri";
@@ -44,6 +44,16 @@ function onSelect(id: string | null): void {
 
 function displayTitle(s: SessionSummary): string {
   return s.title || s.prompt.slice(0, 20);
+}
+
+/** 当前打开操作菜单的会话 ID（菜单展开时保持"⋯"按钮可见） */
+const openMenuId = ref<string | null>(null);
+
+/** 操作菜单命令分发 */
+function onCommand(cmd: string, s: SessionSummary): void {
+  if (cmd === "export") void onExport(s);
+  else if (cmd === "rename") startEdit(s);
+  else if (cmd === "delete") void onDelete(s);
 }
 
 /** 会话状态指示（生成中优先） */
@@ -182,20 +192,34 @@ function onNewSession(): void {
           </template>
         </div>
 
-        <!-- 操作按钮（hover 显示） -->
+        <!-- 操作菜单（hover 显示"⋯"按钮，点击展开下拉） -->
         <div
           v-if="editingId !== s.sessionId"
-          class="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+          class="shrink-0 transition-opacity"
+          :class="openMenuId === s.sessionId ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'"
+          @click.stop
         >
-          <el-button size="small" text title="导出图片" @click.stop="onExport(s)">
-            <el-icon :size="13"><FolderOpened /></el-icon>
-          </el-button>
-          <el-button size="small" text title="重命名" @click.stop="startEdit(s)">
-            <el-icon :size="13"><Edit /></el-icon>
-          </el-button>
-          <el-button size="small" text title="删除会话" @click.stop="onDelete(s)">
-            <el-icon :size="13"><Delete /></el-icon>
-          </el-button>
+          <el-dropdown
+            trigger="click"
+            placement="bottom-end"
+            @command="(cmd: string) => onCommand(cmd, s)"
+            @visible-change="(v: boolean) => (openMenuId = v ? s.sessionId : null)"
+          >
+            <el-button size="small" text title="更多操作">
+              <el-icon :size="15"><MoreFilled /></el-icon>
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="export" :icon="FolderOpened">导出图片</el-dropdown-item>
+                <el-dropdown-item command="rename" :icon="Edit">重命名</el-dropdown-item>
+                <el-dropdown-item command="delete">
+                  <span class="flex items-center gap-1.5 text-red-500">
+                    <el-icon :size="14"><Delete /></el-icon>删除会话
+                  </span>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </div>
 
