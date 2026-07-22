@@ -162,8 +162,8 @@ const maxImagesMax = computed(() => Math.max(1, 15 - ui.draftRefImages.length));
       </div>
     </el-popover>
 
-    <!-- 提示词模板 -->
-    <PromptTemplates />
+    <!-- 提示词模板（暂时隐藏） -->
+    <PromptTemplates v-if="false" />
   </div>
 </template>
 
