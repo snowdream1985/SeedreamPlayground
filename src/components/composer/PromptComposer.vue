@@ -84,8 +84,9 @@ async function send(): Promise<void> {
 
   generating.value = true;
   try {
-    // 关联当前会话；新建会话模式（null）时后端会创建新会话
-    const sessionId = ui.activeSessionId ?? undefined;
+    // 关联当前会话；新建会话模式（null）时后端会创建新会话；
+    // 全部记录视图下添加了参考图时，归入其来源会话
+    const sessionId = ui.activeSessionId ?? ui.refSourceSessionId ?? undefined;
     const rid =
       params.stream && ui.caps.supportsStream
         ? await tauri.generateStream(params, sessionId)

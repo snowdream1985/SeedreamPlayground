@@ -46,6 +46,8 @@ export const useUiStore = defineStore("ui", () => {
   const draft = ref<GenerateParams>(defaultDraft(currentModel.value));
   /** 参考图草稿（本地绝对路径） */
   const draftRefImages = ref<string[]>([]);
+  /** 参考图来源会话：全部记录视图添加参考图时记录，发送时归入该会话而非新建会话 */
+  const refSourceSessionId = ref<string | null>(null);
 
   /** 每个会话的独立草稿缓存：sessionId → { draft, draftRefImages } */
   const sessionDrafts = ref<Map<string, { draft: GenerateParams; draftRefImages: string[] }>>(new Map());
@@ -221,6 +223,10 @@ export const useUiStore = defineStore("ui", () => {
 
   loadDrafts();
   watch([draft, draftRefImages, sessionDrafts], persistDrafts, { deep: true });
+  // 参考图清空（手动移除/发送后）时，来源会话关联一并失效
+  watch(draftRefImages, (imgs) => {
+    if (imgs.length === 0) refSourceSessionId.value = null;
+  });
 
   return {
     currentView,
@@ -229,6 +235,7 @@ export const useUiStore = defineStore("ui", () => {
     caps,
     draft,
     draftRefImages,
+    refSourceSessionId,
     lightbox,
     switchModel,
     openDrawer,

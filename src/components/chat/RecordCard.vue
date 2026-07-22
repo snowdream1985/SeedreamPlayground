@@ -137,6 +137,8 @@ function onAddRef(img: ResultImage): void {
   }
   if (!ui.draftRefImages.includes(img.localPath)) {
     ui.draftRefImages.push(img.localPath);
+    // 记录来源会话：全部记录视图下发送时归入该会话而非新建
+    ui.refSourceSessionId = records.sessionIdOf(props.record);
     ElMessage.success("已添加为参考图");
   }
 }

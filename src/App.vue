@@ -94,18 +94,22 @@ function onNewSession(): void {
   promptComposerRef.value?.scrollIntoView();
 }
 
-/** 新建会话发送后，自动切换到该会话查看生成状态 */
+/** 发送后自动切换到记录所属会话（新建会话 / 全部记录中归入参考图来源会话） */
 function onSent(requestId: string): void {
-  if (!isNewSessionMode.value) return;
   // STARTED 事件可能尚未到达，重试几次等待记录出现
   let attempts = 0;
   const trySwitch = (): void => {
     const rec = records.records.find((r) => r.id === requestId);
     if (rec) {
       const sid = records.sessionIdOf(rec);
-      selectedSessionId.value = sid;
-      isNewSessionMode.value = false;
-      ui.activeSessionId = sid;
+      if (isNewSessionMode.value || selectedSessionId.value !== sid) {
+        selectedSessionId.value = sid;
+        isNewSessionMode.value = false;
+        ui.activeSessionId = sid;
+        // 后端按会话过滤分页加载，保证会话内记录完整
+        records.sessionFilter = sid;
+        void records.refresh();
+      }
     } else if (++attempts < 10) {
       setTimeout(trySwitch, 100);
     }
