@@ -33,7 +33,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(settings: SharedSettings, history: SharedHistory) -> Self {
         let http = reqwest::Client::builder()
-            .user_agent("AssistantManager/0.1")
+            .user_agent("SeedreamPlayground/0.1")
             .connect_timeout(std::time::Duration::from_secs(15))
             .build()
             .expect("reqwest client build failed");

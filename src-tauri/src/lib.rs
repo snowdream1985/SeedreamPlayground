@@ -1,4 +1,4 @@
-//! AssistantManager Tauri 后端入口。
+//! SeedreamPlayground Tauri 后端入口。
 //! 注册全部命令，初始化应用状态（reqwest client、设置、历史）。
 
 mod ark_api;

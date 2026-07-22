@@ -1,4 +1,4 @@
-# AssistantManager 交付总览
+# SeedreamPlayground 交付总览
 
 > 交付日期：2026-07-21 ｜ 团队：software-seedream-studio（齐活林/许清楚/高见远/寇豆码/严过关）
 > 流程：标准 SOP（PRD → 架构 → 编码 → QA），四阶段全部通过

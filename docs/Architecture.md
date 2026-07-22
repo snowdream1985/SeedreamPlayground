@@ -1,4 +1,4 @@
-# AssistantManager 系统架构设计与任务分解
+# SeedreamPlayground 系统架构设计与任务分解
 
 > 版本：v1.0 ｜ 作者：Bob（架构师）｜ 状态：已评审待编码
 > 输入：PRD v1.0（`docs/PRD.md`）+ 主理人裁决（见 §9 待明确事项）
@@ -30,7 +30,7 @@
 | 状态管理 | **Pinia**（新增） | 3 个 store：`useSettingsStore` / `useRecordsStore` / `useUiStore`，替代 provide/inject，便于跨组件共享与持久化联动 |
 | UI 组件库 | Element Plus（新增，按需自动导入 `unplugin-vue-components` + `unplugin-auto-import`） | 抽屉/滑块/开关/对话框/消息提示等 |
 | CSS 方案 | Tailwind CSS v3（新增，PostCSS 集成） | 布局与间距为主；Element Plus 负责组件皮肤，二者职责不重叠 |
-| Tauri 后端 | Rust，单 crate（现有 `assistantmanager_lib`），分模块：`commands.rs` / `ark_api.rs` / `history.rs` / `settings.rs` / `events.rs` | 无插件化抽象、无多 crate |
+| Tauri 后端 | Rust，单 crate（现有 `app_lib`），分模块：`commands.rs` / `ark_api.rs` / `history.rs` / `settings.rs` / `events.rs` | 无插件化抽象、无多 crate |
 | HTTP/SSE | `reqwest`（rustls-tls，stream feature） + `futures-util` + `tokio` | Rust 侧统一处理非流式 JSON 与流式 SSE |
 | 文件对话框 | `rfd` crate（Rust 原生目录选择器） | 避免引入 `tauri-plugin-dialog` |
 | 序列化 | `serde` + `serde_json` | 已有 |
@@ -45,7 +45,7 @@
 
 ### 2. 文件列表
 
-> 相对项目根 `D:\Projects\AssistantManager\`。**加粗**为新建文件，其余为修改。
+> 相对项目根 `D:\Projects\SeedreamPlayground\`。**加粗**为新建文件，其余为修改。
 
 #### 2.1 前端 `src/`
 

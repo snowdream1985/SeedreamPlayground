@@ -1,4 +1,4 @@
-# AssistantManager 项目长期笔记
+# SeedreamPlayground 项目长期笔记
 
 ## 项目定位
 Tauri 2.0 + Vue 3.5 + TypeScript 桌面应用：火山引擎方舟 Doubao Seedream 5.0（pro/lite）图像生成客户端。

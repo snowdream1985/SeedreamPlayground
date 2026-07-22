@@ -1,4 +1,4 @@
-# AssistantManager 产品需求文档（PRD）
+# SeedreamPlayground 产品需求文档（PRD）
 
 > 版本：v1.0 ｜ 状态：已评审待开发 ｜ 作者：Alice（PM）
 
@@ -8,7 +8,7 @@
 |---|---|
 | Language | 简体中文 |
 | Programming Language | Vite + Vue 3 + TypeScript + Tauri 2.0（脚手架已存在）；UI 组件库 Element Plus + Tailwind CSS |
-| Project Name | assistant_manager |
+| Project Name | SeedreamPlayground |
 | 原始需求 | 基于火山引擎方舟 Doubao Seedream 5.0 API（pro / lite 双模型）开发桌面端图像生成与编辑客户端：仿聊天式生成记录列表、参数化生成（分辨率/比例/张数/组图）、参考图上传、流式输出（lite）、生成图自动落盘、全屏预览、收藏过滤、耗时统计。 |
 
 ## 2. 产品定义
