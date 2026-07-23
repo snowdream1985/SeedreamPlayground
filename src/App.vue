@@ -17,6 +17,7 @@ import { useUiStore } from "@/stores/ui";
 import { useRecordsStore } from "@/stores/records";
 import { useSettingsStore } from "@/stores/settings";
 import { subscribeSettingsChanged } from "@/services/events";
+import { extractErrorMessage } from "@/utils/format";
 import { buildFinalPrompt, type ExampleItem } from "@/constants/prompts";
 import * as tauri from "@/services/tauri";
 import type { UnlistenFn } from "@tauri-apps/api/event";
@@ -150,7 +151,7 @@ async function onRegenerate(record: GenerationRecord): Promise<void> {
     if (params.stream) await tauri.generateStream(params);
     else await tauri.generate(params);
   } catch (e) {
-    ElMessage.error(`发起生成失败：${String(e)}`);
+    ElMessage.error(`发起生成失败：${extractErrorMessage(e)}`);
   }
 }
 </script>

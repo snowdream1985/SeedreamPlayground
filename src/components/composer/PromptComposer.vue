@@ -4,6 +4,7 @@
  */
 import { computed, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
+import { extractErrorMessage } from "@/utils/format";
 import { useUiStore } from "@/stores/ui";
 import { useRecordsStore } from "@/stores/records";
 import { useSettingsStore } from "@/stores/settings";
@@ -97,7 +98,7 @@ async function send(): Promise<void> {
     ui.draft.prompt = "";
     ui.draftRefImages = [];
   } catch (e) {
-    ElMessage.error(`发起生成失败：${String(e)}`);
+    ElMessage.error(`发起生成失败：${extractErrorMessage(e)}`);
     generating.value = false;
     activeRequestId.value = null;
   }
@@ -109,7 +110,8 @@ watch(
   (list) => {
     if (!generating.value || !activeRequestId.value) return;
     const rec = list.find((r) => r.id === activeRequestId.value);
-    if (rec && rec.status !== "generating") {
+    // 记录已被移除（失败/取消后清理）或状态已变化 → 复位发送按钮
+    if (!rec || rec.status !== "generating") {
       generating.value = false;
       activeRequestId.value = null;
     }
@@ -122,7 +124,7 @@ async function cancel(): Promise<void> {
   try {
     await tauri.cancelGenerate(activeRequestId.value);
   } catch (e) {
-    ElMessage.error(`取消失败：${String(e)}`);
+    ElMessage.error(`取消失败：${extractErrorMessage(e)}`);
   }
 }
 

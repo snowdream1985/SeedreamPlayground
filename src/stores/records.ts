@@ -3,6 +3,7 @@
  */
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
+import { ElMessage } from "element-plus";
 import * as tauri from "@/services/tauri";
 import { subscribeGenerationEvents } from "@/services/events";
 import { formatDateKey } from "@/utils/format";
@@ -250,7 +251,7 @@ export const useRecordsStore = defineStore("records", () => {
     if (rec) {
       rec.status = "failed";
       rec.error = p.error;
-      cleanupIfEmpty(rec);
+      ElMessage.error(`生成失败：${p.error.message}`);
     }
     void loadSummaries();
   }
