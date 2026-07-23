@@ -39,9 +39,34 @@ const prompt = computed({
   set: (v: string) => (ui.draft.prompt = v),
 });
 
-/** 本输入区是否正在生成（一次只允许一个任务） */
-const generating = ref(false);
-const activeRequestId = ref<string | null>(null);
+/** 已发起但 STARTED 事件尚未到达的请求（requestId 即 recordId） */
+interface PendingRequest {
+  rid: string;
+  /** 发送时的目标会话（null = 新建会话） */
+  sessionId: string | null;
+}
+const pendingRequests = ref<PendingRequest[]>([]);
+
+/** 当前输入区的目标会话（发送将归入的会话；null = 新建会话） */
+const targetSessionId = computed(() => ui.activeSessionId ?? ui.refSourceSessionId);
+
+/** 目标会话正在生成中的记录 */
+const generatingRecord = computed(() => {
+  const sid = targetSessionId.value;
+  if (!sid) return null;
+  return (
+    records.records.find(
+      (r) => r.status === "generating" && records.sessionIdOf(r) === sid
+    ) ?? null
+  );
+});
+
+/** 目标会话是否有生成进行中（含发送中未落库的）——按会话独立判断，不阻塞其他会话 */
+const generating = computed(
+  () =>
+    !!generatingRecord.value ||
+    pendingRequests.value.some((p) => p.sessionId === targetSessionId.value)
+);
 
 const canSend = computed(
   () => prompt.value.trim().length > 0 && !generating.value
@@ -83,46 +108,51 @@ async function send(): Promise<void> {
     return;
   }
 
-  generating.value = true;
+  // 捕获发送时的目标会话（await 期间用户可能切换会话）
+  const sidAtSend = targetSessionId.value;
   try {
     // 关联当前会话；新建会话模式（null）时后端会创建新会话；
     // 全部记录视图下添加了参考图时，归入其来源会话
-    const sessionId = ui.activeSessionId ?? ui.refSourceSessionId ?? undefined;
     const rid =
       params.stream && ui.caps.supportsStream
-        ? await tauri.generateStream(params, sessionId)
-        : await tauri.generate(params, sessionId);
-    activeRequestId.value = rid;
+        ? await tauri.generateStream(params, sidAtSend ?? undefined)
+        : await tauri.generate(params, sidAtSend ?? undefined);
+    // 登记 pending：记录到达前由它维持目标会话的"生成中"状态（30s 兜底自清）
+    const entry: PendingRequest = { rid, sessionId: sidAtSend };
+    pendingRequests.value.push(entry);
+    setTimeout(() => {
+      pendingRequests.value = pendingRequests.value.filter((p) => p !== entry);
+    }, 30_000);
     emit("sent", rid);
-    // 清空输入（保留参数）
-    ui.draft.prompt = "";
-    ui.draftRefImages = [];
+    // 清空输入（保留参数）；仅当用户仍停留在原会话时清空，避免误清其他会话草稿
+    if (targetSessionId.value === sidAtSend) {
+      ui.draft.prompt = "";
+      ui.draftRefImages = [];
+    }
   } catch (e) {
     ElMessage.error(`发起生成失败：${extractErrorMessage(e)}`);
-    generating.value = false;
-    activeRequestId.value = null;
   }
 }
 
-/** 监听 records 中该请求完成/失败/取消，复位发送按钮 */
+/** 记录到达后清除对应 pending（requestId 即 recordId） */
 watch(
   () => records.records,
   (list) => {
-    if (!generating.value || !activeRequestId.value) return;
-    const rec = list.find((r) => r.id === activeRequestId.value);
-    // 记录已被移除（失败/取消后清理）或状态已变化 → 复位发送按钮
-    if (!rec || rec.status !== "generating") {
-      generating.value = false;
-      activeRequestId.value = null;
-    }
+    if (!pendingRequests.value.length) return;
+    pendingRequests.value = pendingRequests.value.filter(
+      (p) => !list.some((r) => r.id === p.rid)
+    );
   },
   { deep: true }
 );
 
 async function cancel(): Promise<void> {
-  if (!activeRequestId.value) return;
+  const rid =
+    generatingRecord.value?.id ??
+    pendingRequests.value.find((p) => p.sessionId === targetSessionId.value)?.rid;
+  if (!rid) return;
   try {
-    await tauri.cancelGenerate(activeRequestId.value);
+    await tauri.cancelGenerate(rid);
   } catch (e) {
     ElMessage.error(`取消失败：${extractErrorMessage(e)}`);
   }
